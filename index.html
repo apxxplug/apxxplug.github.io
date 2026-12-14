@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#141216">
+<title>APxxPlug · open-source app and remote control for XMoment AP81</title>
+<meta name="description" content="APxxPlug: free, open-source Android app for the XMoment AP81 Bluetooth plug. No account, works offline, Intiface / buttplug.io support and end-to-end encrypted remote control from any browser.">
+<meta property="og:title" content="APxxPlug">
+<meta property="og:description" content="Open-source app and long-distance remote control for the XMoment AP81. No account, Intiface / buttplug.io, end-to-end encrypted.">
+<meta property="og:url" content="https://apxxplug.github.io/">
+<meta property="og:image" content="https://apxxplug.github.io/social.png">
+<link rel="canonical" href="https://apxxplug.github.io/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23241019'/%3E%3Cpath fill='%23ec407a' transform='translate(12 12) scale(.76)' d='M71.5 10L87.6 10L70.6 38.5L69.4 39.7L62.9 51.2L60.9 53.8L60.9 55L72.6 73.2L73.5 75.6L59.4 75.6L57.1 75L54.4 72.6L49.4 62.9L48.8 62.6L48.5 61.5L47.9 61.5L30.3 90L12.4 90L37.1 52.1L35.9 49.4L34.7 48.2L33.5 45.6L32.4 44.4L32.1 43.2L22.6 28.2L36.2 28.2L40.6 29.1L43.2 31.8L44.1 34.1L50.6 44.7Z'/%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; --bg:#141216; --card:#1f1c22; --field:#2b2630; --ink:#f3eef5; --mute:#a59cab; --acc:#ec407a; --red:#c62828; --warn:#ffa726; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin:0; font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  main { max-width:560px; margin:0 auto; padding:16px 16px calc(32px + env(safe-area-inset-bottom)); }
+  header { display:flex; align-items:center; gap:10px; margin:4px 0 14px; font-weight:700; letter-spacing:.04em; }
+  header a.home { display:flex; align-items:center; gap:10px; color:var(--mute); text-decoration:none; flex:1; }
+  header svg { width:30px; height:30px; }
+  header nav { display:flex; gap:12px; font-size:.9rem; }
+  header nav a { color:var(--mute); text-decoration:none; }
+  header nav a:hover, header nav a.on { color:var(--ink); }
+  h1 { font-size:1.5rem; margin:0 0 4px; }
+  h2 { font-size:1.15rem; margin:22px 0 8px; }
+  p, .help { color:var(--mute); margin:4px 0; white-space:pre-wrap; }
+  .help { font-size:.88rem; }
+  .card { background:var(--card); border-radius:16px; padding:16px; margin:12px 0; }
+  .hero { display:flex; align-items:center; gap:12px; }
+  .hero > div { flex:1; min-width:0; }
+  .intro h1 { font-size:1.9rem; line-height:1.2; }
+  .intro ul { color:var(--mute); margin:10px 0 0; padding-left:20px; }
+  .links { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+  .links a { display:block; text-align:center; text-decoration:none; font-weight:700; border-radius:14px; padding:14px 10px; background:var(--field); color:var(--ink); }
+  .links a.primary { background:var(--acc); }
+  #out { font-size:3rem; font-weight:800; font-variant-numeric:tabular-nums; }
+  .bad { color:var(--warn) !important; }
+  button { font:inherit; font-weight:700; border:0; border-radius:14px; padding:14px 12px; min-height:52px; width:100%; background:var(--field); color:var(--ink); cursor:pointer; }
+  button:active { filter:brightness(1.25); }
+  button.on, button.primary { background:var(--acc); }
+  #stop { background:var(--red); font-size:1.7rem; min-height:76px; margin-top:14px; }
+  .grid { display:grid; gap:6px; margin-top:8px; }
+  .g2 { grid-template-columns:repeat(2, 1fr); } .g3 { grid-template-columns:repeat(3, 1fr); } .g4 { grid-template-columns:repeat(4, 1fr); }
+  .grid button { font-size:.92rem; min-height:48px; padding:10px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  input { width:100%; padding:14px; border-radius:14px; border:0; background:var(--field); color:var(--ink); font-size:1rem; margin-top:10px; }
+  .pad { display:block; width:100%; touch-action:none; margin-top:10px; cursor:pointer; }
+  .pad-h { height:64px; } .fader { height:52px; }
+  .vrow { display:flex; gap:40px; justify-content:center; } .vrow .pad { width:100px; height:340px; }
+  .ballbox .pad-v { width:100px; height:340px; margin:10px auto 0; }
+  .pad-xy { height:340px; }
+  canvas.wave { width:100%; height:70px; display:block; margin-top:10px; }
+  details summary { cursor:pointer; list-style:none; background:var(--field); border-radius:14px; padding:14px; text-align:center; font-weight:700; margin-top:12px; }
+  .hidden { display:none !important; }
+  a { color:var(--acc); }
+  .entry h3 { margin:0 0 4px; font-size:1.1rem; }
+  .entry button { margin-top:10px; }
+  footer { margin-top:28px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a class="home" href="./"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ec407a" d="M71.5 10L87.6 10L70.6 38.5L69.4 39.7L62.9 51.2L60.9 53.8L60.9 55L72.6 73.2L73.5 75.6L59.4 75.6L57.1 75L54.4 72.6L49.4 62.9L48.8 62.6L48.5 61.5L47.9 61.5L30.3 90L12.4 90L37.1 52.1L35.9 49.4L34.7 48.2L33.5 45.6L32.4 44.4L32.1 43.2L22.6 28.2L36.2 28.2L40.6 29.1L43.2 31.8L44.1 34.1L50.6 44.7Z"/></svg>APxxPlug</a>
+    <nav><a id="lang-en" href="#" lang="en">EN</a><a id="lang-pl" href="#" lang="pl">PL</a></nav>
+  </header>
+
+  <section id="lobby" class="hidden">
+    <div class="intro">
+      <h1 data-t="intro_title"></h1>
+      <p data-t="intro_text"></p>
+      <ul>
+        <li data-t="f_offline"></li>
+        <li data-t="f_remote"></li>
+        <li data-t="f_intiface"></li>
+        <li data-t="f_patterns"></li>
+      </ul>
+      <div class="links">
+        <a class="primary" href="https://github.com/apxxplug/apxxplug/releases/latest/download/APxxPlug.apk" data-t="download"></a>
+        <a href="https://github.com/apxxplug/apxxplug" data-t="source"></a>
+      </div>
+      <p class="help" style="margin-top:8px" data-t="download_help"></p>
+    </div>
+    <h2 data-t="lobby_title"></h2>
+    <p data-t="lobby_text"></p>
+    <div id="lstatus" class="help"></div>
+    <div id="list"></div>
+    <p class="help" data-t="lobby_help"></p>
+  </section>
+
+  <section id="login" class="hidden">
+    <h1 data-t="login_title"></h1>
+    <p id="loginmsg" data-t="login_text"></p>
+    <input id="pw" type="password" autocomplete="current-password">
+    <button id="pwgo" class="primary" style="margin-top:10px" data-t="enter"></button>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card hero">
+      <div><h1 id="title"></h1><p id="desc"></p><div id="status" class="help"></div></div>
+      <div id="out">–</div>
+    </div>
+    <div id="modes" class="grid g4"></div>
+    <div id="pads"></div>
+    <button id="stop">STOP</button>
+    <div id="falls" class="grid g2"></div>
+    <div id="fallbox"></div>
+
+    <h2 data-t="pattern"></h2>
+    <div id="presets" class="grid g3"></div>
+    <canvas id="wave" class="wave" width="1000" height="140"></canvas>
+    <details>
+      <summary data-t="customize"></summary>
+      <div id="editor"></div>
+    </details>
+    <p class="help" style="margin-top:18px"><span data-t="e2e"></span> · <a href="./" data-t="public_list"></a></p>
+  </section>
+
+  <footer class="help">
+    <a href="https://github.com/apxxplug/apxxplug" data-t="source"></a> ·
+    <a href="https://github.com/apxxplug/apxxplug/releases/latest/download/APxxPlug.apk" data-t="download"></a> ·
+    <span data-t="unofficial"></span>
+  </footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const enc = new TextEncoder(), dec = new TextDecoder();
+const clamp = v => Math.min(1, Math.max(0, v));
+
+// ---------------------------------------------------------------- text, English and Polish (same wording as the app)
+const L = {
+  en: {
+    intro_title: "Your XMoment AP81, your app.",
+    intro_text: "APxxPlug is a free, open-source Android app for the XMoment AP81 Bluetooth plug. No account, no cloud, no tracking.",
+    f_offline: "Works offline: power, tempo, 17 patterns and your own ones",
+    f_remote: "Long-distance control: send a link, end-to-end encrypted",
+    f_intiface: "Intiface / buttplug.io: games, videos, scripts",
+    f_patterns: "Sliders, vertical sliders, a sinking ball or a 2D pad",
+    download: "Download APK", source: "Source code",
+    download_help: "Android 10 or newer. This page controls toys shared from the app; the app works without it.",
+    lobby_title: "Public toys",
+    lobby_text: "Pick a toy its owner shared with everyone. Got a link from the owner? Just open it.",
+    lobby_help: "Owners show up here when they turn on “Show on the public list” in the app. You can also control them from the app, in the Join tab.",
+    login_title: "This toy has a password", login_text: "Enter the password from the owner.", wrong_pw: "Wrong password, try again.",
+    password: "Password", enter: "Enter",
+    pattern: "Pattern", customize: "Customize pattern", e2e: "End-to-end encrypted.", public_list: "Public toys",
+    unofficial: "Unofficial, not affiliated with XMoment.",
+    connecting: "Connecting…", connecting_to: "Connecting to {0}…", retry: "No connection, retrying in {0} s",
+    waiting_owner: "Waiting for the owner…", bad_link: "The link is broken or out of date. Ask the owner for a new one.",
+    offline: "The owner is offline. Wait until they are back.", owner: "owner", remote: "remote",
+    joined: "Connected · controlled by: {0} · people: {1}", cap: " · limit {0}%",
+    toy: "Toy", list_n: "Available now: {0}", list_empty: "Nobody is on the list right now.",
+    control: "Control", control_pw: "Control (password needed)",
+    modes: ["Sliders", "Vertical", "Ball", "Pad"], ball: ["Ball stays", "Ball sinks"], fall_time: "Sink time from 100%",
+    power: "Power", tempo: "Tempo", xy_help: "Up and down: power. Left and right: pattern tempo.",
+    shape: "Shape", period: "Period", low: "Low", high: "High", duty: "Duty", steps: "Steps",
+    envelope: "Envelope (slow change of the whole)", env_period: "Envelope period", env_depth: "Envelope depth", jitter: "Random wobble",
+    shapes: ["Constant", "Sine", "Triangle", "Square", "Saw up", "Saw down", "Pulses", "Heartbeat", "Stairs", "Smooth random", "Step random"],
+    envs: ["None", "Wave", "Build-up", "Random"],
+    https: "This page needs HTTPS.",
+  },
+  pl: {
+    intro_title: "Twój XMoment AP81, twoja apka.",
+    intro_text: "APxxPlug to darmowa aplikacja open source na Androida do korka XMoment AP81 na Bluetooth. Bez konta, bez chmury, bez śledzenia.",
+    f_offline: "Działa offline: moc, tempo, 17 wzorców i własne",
+    f_remote: "Sterowanie na odległość: wyślij link, szyfrowanie end-to-end",
+    f_intiface: "Intiface / buttplug.io: gry, filmy, skrypty",
+    f_patterns: "Suwaki, pionowe suwaki, opadająca kulka albo pad 2D",
+    download: "Pobierz APK", source: "Kod źródłowy",
+    download_help: "Android 10 lub nowszy. Ta strona steruje zabawkami udostępnionymi z apki; apka działa bez niej.",
+    lobby_title: "Publiczne zabawki",
+    lobby_text: "Wybierz zabawkę, którą właściciel udostępnił wszystkim. Masz link od właściciela? Po prostu go otwórz.",
+    lobby_help: "Właściciel pojawia się tutaj, gdy w apce włączy „Pokaż na liście publicznej”. Sterować można też z apki, w zakładce Cudza.",
+    login_title: "Ta zabawka ma hasło", login_text: "Wpisz hasło od właściciela.", wrong_pw: "Złe hasło, spróbuj ponownie.",
+    password: "Hasło", enter: "Wejdź",
+    pattern: "Wzorzec", customize: "Dostosuj wzorzec", e2e: "Połączenie szyfrowane end-to-end.", public_list: "Publiczne zabawki",
+    unofficial: "Nieoficjalna, niezwiązana z XMoment.",
+    connecting: "Łączenie…", connecting_to: "Łączenie z {0}…", retry: "Brak połączenia, ponawiam za {0} s",
+    waiting_owner: "Czekam na właściciela…", bad_link: "Link jest uszkodzony albo nieaktualny. Poproś właściciela o nowy.",
+    offline: "Właściciel jest offline. Poczekaj, aż wróci.", owner: "właściciel", remote: "zdalnie",
+    joined: "Połączono · steruje: {0} · osób: {1}", cap: " · limit {0}%",
+    toy: "Zabawka", list_n: "Dostępne teraz: {0}", list_empty: "Teraz nikt nie jest na liście.",
+    control: "Steruj", control_pw: "Steruj (wymaga hasła)",
+    modes: ["Suwaki", "Pionowe", "Kulka", "Pad"], ball: ["Kulka zostaje", "Kulka opada"], fall_time: "Czas opadania z 100%",
+    power: "Moc", tempo: "Tempo", xy_help: "Góra-dół: moc. Lewo-prawo: tempo wzorca.",
+    shape: "Kształt", period: "Okres", low: "Dół", high: "Góra", duty: "Wypełnienie", steps: "Schodki",
+    envelope: "Obwiednia (wolna zmiana całości)", env_period: "Okres obwiedni", env_depth: "Głębokość obwiedni", jitter: "Drgania losowe",
+    shapes: ["Stały", "Sinus", "Trójkąt", "Prostokąt", "Piła w górę", "Piła w dół", "Impulsy", "Serce", "Schodki", "Losowy płynny", "Losowy skokowy"],
+    envs: ["Brak", "Fala", "Narastanie", "Losowa"],
+    https: "Ta strona wymaga HTTPS.",
+  },
+};
+const LANG = localStorage.getItem("apxxplug.lang") || (navigator.language.startsWith("pl") ? "pl" : "en");
+const t = (k, ...a) => String(L[LANG][k]).replace(/\{(\d)\}/g, (_, i) => a[i]);
+document.documentElement.lang = LANG;
+document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
+$("pw").placeholder = t("password");
+for (const l of ["en", "pl"]) {
+  $("lang-" + l).classList.toggle("on", l === LANG);
+  $("lang-" + l).onclick = e => { e.preventDefault(); localStorage.setItem("apxxplug.lang", l); location.reload(); };
+}
+
+// ---------------------------------------------------------------- link + crypto, same as RemoteLink.kt in the app
+const params = new URLSearchParams(location.hash.slice(1));
+const ROOM = params.get("r") || "";
+const DEFAULT_BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
+const BROKERS = params.get("b") ? [params.get("b")] : DEFAULT_BROKERS;
+const topic = k => `apxxplug/v1/${ROOM}/${k}`;
+let key = null;
+
+const b64url = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+
+async function keyFromLink(k) {
+  return crypto.subtle.importKey("raw", b64url(k), "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+async function keyFromPassword(pw) { // must match RemoteLink.deriveKey
+  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("apxxplug:" + ROOM), iterations: 150000 },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function seal(t, obj) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(t) }, key, enc.encode(JSON.stringify(obj)));
+  const out = new Uint8Array(12 + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), 12); return out;
+}
+async function open(t, blob) {
+  try {
+    const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: blob.slice(0, 12), additionalData: enc.encode(t) }, key, blob.slice(12));
+    return JSON.parse(dec.decode(pt));
+  } catch { return null; }
+}
+
+// ---------------------------------------------------------------- MQTT 3.1.1 (QoS 0), same as Mqtt.kt
+function pkt(header, body) {
+  const len = []; let n = body.length;
+  do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; len.push(b); } while (n > 0);
+  const out = new Uint8Array(1 + len.length + body.length);
+  out[0] = header; out.set(len, 1); out.set(body, 1 + len.length); return out;
+}
+const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+const mqttConnect = id => pkt(0x10, new Uint8Array([...str("MQTT"), 4, 0x02, 0, 30, ...str(id)]));
+const mqttSub = (pid, ts) => pkt(0x82, new Uint8Array([pid >> 8, pid & 255, ...ts.flatMap(t => [...str(t), 0])]));
+const mqttPub = (t, payload) => pkt(0x30, new Uint8Array([...str(t), ...payload]));
+function* mqttParse(buf) { // a frame may hold several packets
+  let i = 0;
+  while (i < buf.length) {
+    const h = buf[i++]; let len = 0, mul = 1, b;
+    do { b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
+    const body = buf.subarray(i, i + len); i += len;
+    if ((h >> 4) === 3) {
+      const tl = (body[0] << 8) | body[1]; let p = 2 + tl;
+      if ((h >> 1) & 3) p += 2;
+      yield { type: 3, topic: dec.decode(body.subarray(2, 2 + tl)), payload: body.slice(p) };
+    } else yield { type: h >> 4, body };
+  }
+}
+
+// ---------------------------------------------------------------- patterns, JS copy of Patterns.kt
+const SHAPES = ["CONSTANT", "SINE", "TRIANGLE", "SQUARE", "SAW_UP", "SAW_DOWN", "PULSE", "HEARTBEAT", "STAIRS", "RANDOM_SMOOTH", "RANDOM_STEP"];
+const ENVS = ["NONE", "WAVE", "BUILD", "RANDOM"];
+const frac = x => x - Math.floor(x);
+const gauss = (x, m, s) => Math.exp(-(((x - m) / s) ** 2));
+function noise(step) {
+  let x = Math.imul(step, 0x9E3779B1 | 0);
+  x ^= x >>> 15; x = Math.imul(x, 0x85EBCA6B | 0); x ^= x >>> 13;
+  return ((x >>> 8) & 0xFFFF) / 65535;
+}
+function smoothNoise(t) { const i = Math.floor(t), f = t - i, w = 0.5 - 0.5 * Math.cos(Math.PI * f); return noise(i) * (1 - w) + noise(i + 1) * w; }
+function at(s, t) {
+  const per = s.period, p = per <= 0 ? 0 : frac(t / per), st = Math.max(1, s.steps);
+  let base = {
+    CONSTANT: 1, SINE: 0.5 - 0.5 * Math.cos(2 * Math.PI * p), TRIANGLE: 1 - Math.abs(2 * p - 1),
+    SQUARE: p < s.duty ? 1 : 0, SAW_UP: p, SAW_DOWN: 1 - p, PULSE: p < s.duty * 0.5 ? 1 : 0,
+    HEARTBEAT: gauss(p, 0.12, 0.05) + 0.7 * gauss(p, 0.36, 0.05), STAIRS: (Math.floor(p * st) + 1) / st,
+    RANDOM_SMOOTH: smoothNoise(t / Math.max(per, 0.05)), RANDOM_STEP: noise(Math.floor(t / Math.max(per, 0.05))),
+  }[s.shape] ?? 1;
+  base = Math.min(1, Math.max(0, base));
+  const ep = s.envelopePeriod;
+  const e = ep <= 0 ? 1 : {
+    NONE: 1, WAVE: 1 - s.depth * (0.5 + 0.5 * Math.cos(2 * Math.PI * frac(t / ep))),
+    BUILD: 1 - s.depth * (1 - frac(t / ep)), RANDOM: 1 - s.depth * (1 - smoothNoise(t / ep * 4 + 1000)),
+  }[s.envelope] ?? 1;
+  let v = (s.low + (s.high - s.low) * base) * e;
+  if (s.jitter > 0) v += s.jitter * 0.3 * (smoothNoise(t * 7 + 500) - 0.5) * 2;
+  return Math.min(1, Math.max(0, v));
+}
+
+// ---------------------------------------------------------------- Pad, JS copy of Pad.kt
+// Horizontal (H), vertical (V) or 2D (XY: x = tempo, y = power). The whole area is the hitbox.
+// The power axis can sink by itself after release (fallPerSec > 0).
+const H = 0, V = 1, XY = 2;
+class Pad {
+  constructor(mode, label, cls) {
+    Object.assign(this, { mode, label, x: 0, y: 0, held: false, falling: false, quiet: 0, fallPerSec: 0, onChange: () => {} });
+    this.el = el("canvas", "pad " + (cls || ["pad-h", "pad-v", "pad-xy"][mode]));
+    this.el.addEventListener("pointerdown", e => { this.el.setPointerCapture(e.pointerId); this.held = true; this.falling = false; this.move(e); });
+    this.el.addEventListener("pointermove", e => this.held && this.move(e));
+    const up = () => {
+      if (!this.held) return;
+      this.held = false; this.quiet = performance.now() + 700; // remote state lags behind the finger
+      if (this.fallPerSec > 0 && this.power() > 0) { this.falling = true; this.last = performance.now(); requestAnimationFrame(this.fall); }
+      this.draw();
+    };
+    this.el.addEventListener("pointerup", up);
+    this.el.addEventListener("pointercancel", up);
+    new ResizeObserver(() => this.draw()).observe(this.el);
+  }
+  power() { return this.mode === H ? this.x : this.y; }
+  radius() {
+    const w = this.el.clientWidth, h = this.el.clientHeight;
+    return this.mode === H ? h / 2 : this.mode === V ? w / 2 : 28;
+  }
+  move(e) {
+    const b = this.el.getBoundingClientRect(), r = this.radius();
+    const nx = clamp((e.clientX - b.left - r) / (b.width - 2 * r)), ny = clamp(1 - (e.clientY - b.top - r) / (b.height - 2 * r));
+    const before = Math.floor(this.power() * 10);
+    this.set(this.mode === V ? this.x : nx, this.mode === H ? this.y : ny);
+    if (navigator.vibrate && Math.floor(this.power() * 10) !== before) navigator.vibrate(4);
+  }
+  set(x, y) { this.x = x; this.y = y; this.onChange(x, y); this.draw(); }
+  show(x, y) {
+    if (this.held || this.falling || performance.now() < this.quiet || (x === this.x && y === this.y)) return;
+    this.x = x; this.y = y; this.draw();
+  }
+  cancelFall() { this.falling = false; this.quiet = 0; }
+  fall = () => {
+    if (!this.falling) return;
+    const now = performance.now(), p = Math.max(0, this.power() - this.fallPerSec * (now - this.last) / 1000);
+    this.last = now;
+    this.mode === H ? this.set(p, this.y) : this.set(this.x, p);
+    if (p > 0) requestAnimationFrame(this.fall); else { this.falling = false; this.quiet = now + 700; }
+  };
+  draw() {
+    const c = this.el, w = c.clientWidth, h = c.clientHeight;
+    if (!w) return;
+    const dpr = devicePixelRatio || 1;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const r = this.radius(), corner = this.mode === XY ? 22 : Math.min(w, h) / 2;
+    g.fillStyle = "#2b2630"; g.beginPath(); g.roundRect(0, 0, w, h, corner); g.fill();
+    const cx = this.mode === V ? w / 2 : r + this.x * (w - 2 * r), cy = this.mode === H ? h / 2 : h - r - this.y * (h - 2 * r);
+    g.save(); g.clip(); // fill and glow stay inside the track shape
+    g.fillStyle = "rgba(236,64,122,.33)";
+    if (this.mode === XY) { g.fillRect(cx - 1, 0, 2, h); g.fillRect(0, cy - 1, w, 2); }
+    else if (this.mode === H) g.fillRect(0, 0, cx, h); else g.fillRect(0, cy, w, h - cy);
+    if (this.held || this.falling) { g.fillStyle = "rgba(236,64,122,.25)"; g.beginPath(); g.arc(cx, cy, r * 1.6, 0, 7); g.fill(); }
+    g.restore();
+    g.fillStyle = "#f3eef5"; g.font = "15px system-ui, sans-serif"; g.textBaseline = "middle";
+    const t = this.label(this.x, this.y); // label sits away from the ball
+    if (this.mode === V) { g.textAlign = "center"; g.fillText(t, w / 2, (cy > h / 2 ? r : h - r) + 5); }
+    else if (this.mode === H) { const left = cx > w / 2; g.textAlign = left ? "left" : "right"; g.fillText(t, left ? 20 : w - 20, h / 2); }
+    else { g.textAlign = "left"; g.fillText(t, 16, cy > h / 2 ? 26 : h - 20); }
+    g.fillStyle = "#ec407a"; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+  }
+}
+
+// ---------------------------------------------------------------- session
+const me = "w" + Math.random().toString(36).slice(2, 10);
+let ws = null, brokerIdx = 0, seq = 0, clockOffset = 0, info = null, state = null, retry = 0;
+const pending = new Map(); let lastSend = 0, flushTimer = 0;
+
+async function send(cmd) {
+  if (!ws || ws.readyState !== 1) return;
+  Object.assign(cmd, { id: me, seq: ++seq, ts: Date.now() + clockOffset });
+  lastSend = Date.now();
+  ws.send(mqttPub(topic("c"), await seal(topic("c"), cmd)));
+}
+// Slider streams: at most one burst per 80 ms, latest value per command type wins.
+function sendSoon(cmd) {
+  pending.set(cmd.type, cmd);
+  clearTimeout(flushTimer);
+  const wait = lastSend + 80 - Date.now();
+  if (wait <= 0) flush(); else flushTimer = setTimeout(flush, wait);
+}
+function flush() { const all = [...pending.values()]; pending.clear(); all.forEach(send); }
+
+function connect() {
+  const url = BROKERS[brokerIdx % BROKERS.length];
+  setStatus(t("connecting_to", new URL(url).hostname));
+  ws = new WebSocket(url, "mqtt");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => ws.send(mqttConnect(me + Math.random().toString(36).slice(2, 6)));
+  ws.onmessage = async ev => {
+    for (const m of mqttParse(new Uint8Array(ev.data))) {
+      if (m.type === 2) { ws.send(mqttSub(1, [topic("i"), topic("s")])); retry = 0; send({ type: "hello" }); setStatus(t("waiting_owner")); }
+      if (m.type !== 3) continue;
+      const data = await open(m.topic, m.payload);
+      if (!data) { if (m.topic === topic("i")) badKey(); continue; }
+      if (m.topic === topic("i")) { info = data; renderInfo(); }
+      if (m.topic === topic("s")) { state = data; if (data.now) clockOffset = data.now - Date.now(); render(); }
+    }
+  };
+  ws.onclose = () => {
+    ws = null; brokerIdx++;
+    const d = Math.min(30000, 1000 * 2 ** Math.min(5, retry++));
+    setStatus(t("retry", Math.round(d / 1000)), true);
+    setTimeout(connect, d);
+  };
+}
+
+function badKey() {
+  if (params.get("k")) return setStatus(t("bad_link"), true);
+  sessionStorage.removeItem("pw:" + ROOM);
+  $("app").classList.add("hidden"); $("login").classList.remove("hidden");
+  $("loginmsg").textContent = t("wrong_pw");
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+}
+
+function setStatus(t, bad) { $("status").textContent = t; $("status").classList.toggle("bad", !!bad); }
+
+// ---------------------------------------------------------------- controls
+const saved = JSON.parse(localStorage.getItem("apxxplug") || "{}");
+const prefs = { mode: 0, fall: false, fallSec: 4, ...saved };
+const savePrefs = () => localStorage.setItem("apxxplug", JSON.stringify(prefs));
+const tempoOf = f => 0.25 * 16 ** f, tempoFrac = s => clamp(Math.log(s / 0.25) / Math.log(16));
+const pct = f => Math.round(f * 100) + "%", spd = f => tempoOf(f).toFixed(2) + "x";
+const pads = []; // [pad, xAxis, yAxis]; axis 1 = power, 2 = tempo
+
+function chips(box, labels, selected, pick) {
+  box.replaceChildren(...labels.map((l, i) => { const b = el("button", "", l); b.onclick = () => { pick(i); render(); }; return b; }));
+  box.sync = () => [...box.children].forEach((b, i) => b.classList.toggle("on", i === selected()));
+  box.sync();
+}
+
+function buildControls() {
+  const pad = (mode, x, y, label, cls) => { const p = new Pad(mode, label, cls); pads.push([p, x, y]); return p.el; };
+  const box = (cls, ...kids) => { const d = el("div", cls); d.append(...kids); return d; };
+  const boxes = [
+    box("", pad(H, 1, 0, x => `${t("power")} ${pct(x)}`), pad(H, 2, 0, x => `${t("tempo")} ${spd(x)}`)),
+    box("vrow", pad(V, 0, 1, (x, y) => `${t("power")} ${pct(y)}`), pad(V, 0, 2, (x, y) => `${t("tempo")} ${spd(y)}`)),
+    box("ballbox", pad(V, 0, 1, (x, y) => pct(y)), pad(H, 2, 0, x => `${t("tempo")} ${spd(x)}`)),
+    box("", pad(XY, 2, 1, (x, y) => `${t("power")} ${pct(y)} · ${t("tempo")} ${spd(x)}`), el("p", "help", t("xy_help"))),
+  ];
+  $("pads").append(...boxes);
+  for (const [p, xa, ya] of pads) p.onChange = (x, y) => {
+    for (const [axis, v] of [[xa, x], [ya, y]]) {
+      if (axis === 1) sendSoon({ type: "level", level: Math.round(v * 100) });
+      if (axis === 2) sendSoon({ type: "speed", speed: tempoOf(v) });
+    }
+  };
+  const showMode = () => { boxes.forEach((b, i) => b.classList.toggle("hidden", i !== prefs.mode)); pads.forEach(([p]) => p.draw()); };
+  chips($("modes"), L[LANG].modes, () => prefs.mode, i => { prefs.mode = i; savePrefs(); showMode(); });
+  showMode();
+  chips($("falls"), L[LANG].ball, () => prefs.fall ? 1 : 0, i => { prefs.fall = i === 1; savePrefs(); });
+  fader($("fallbox"), t("fall_time"), 1, 60, true, v => v.toFixed(1) + " s", () => prefs.fallSec, v => { prefs.fallSec = v; savePrefs(); });
+  $("stop").onclick = () => { pads.forEach(([p]) => p.cancelFall()); pending.clear(); send({ type: "stop" }); };
+}
+
+const faders = [];
+function fader(parent, name, lo, hi, log, fmt, get, set) {
+  const value = f => log ? lo * (hi / lo) ** f : lo + f * (hi - lo);
+  const fracOf = v => clamp(log ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo));
+  const p = new Pad(H, x => `${name}: ${fmt(value(x))}`, "fader");
+  p.onChange = x => set(value(x));
+  parent.append(p.el);
+  faders.push(() => { const v = get(); if (v != null) p.show(fracOf(v), 0); });
+}
+
+// Pattern editor: every change sends the tweaked pattern, keeps it playing, marks it with "*".
+function buildEditor() {
+  const ed = $("editor");
+  const tweak = (k, v) => {
+    if (!state?.pattern) return;
+    const p = { ...state.pattern, [k]: v, name: (state.pattern.name || "").replace(/\*$/, "") + "*" };
+    state.pattern = p; drawWave();
+    sendSoon({ type: "pattern", pattern: p, restart: false });
+  };
+  const pat = () => state?.pattern;
+  const sub = t => { const h = el("p", "help", t); h.style.marginTop = "14px"; ed.append(h); };
+  sub(t("shape")); const shapes = el("div", "grid g3"); ed.append(shapes);
+  chips(shapes, L[LANG].shapes, () => SHAPES.indexOf(pat()?.shape), i => tweak("shape", SHAPES[i]));
+  const pct100 = v => Math.round(v * 100) + "%";
+  fader(ed, t("period"), 0.1, 30, true, v => v.toFixed(2) + " s", () => pat()?.period, v => tweak("period", v));
+  fader(ed, t("low"), 0, 1, false, pct100, () => pat()?.low, v => tweak("low", v));
+  fader(ed, t("high"), 0, 1, false, pct100, () => pat()?.high, v => tweak("high", v));
+  fader(ed, t("duty"), 0.02, 0.98, false, pct100, () => pat()?.duty, v => tweak("duty", v));
+  fader(ed, t("steps"), 1, 12, false, v => Math.round(v), () => pat()?.steps, v => tweak("steps", Math.round(v)));
+  sub(t("envelope")); const envs = el("div", "grid g2"); ed.append(envs);
+  chips(envs, L[LANG].envs, () => ENVS.indexOf(pat()?.envelope), i => tweak("envelope", ENVS[i]));
+  fader(ed, t("env_period"), 2, 300, true, v => Math.round(v) + " s", () => pat()?.envelopePeriod, v => tweak("envelopePeriod", v));
+  fader(ed, t("env_depth"), 0, 1, false, pct100, () => pat()?.depth, v => tweak("depth", v));
+  fader(ed, t("jitter"), 0, 1, false, pct100, () => pat()?.jitter, v => tweak("jitter", v));
+  ed.syncAll = () => { shapes.sync(); envs.sync(); };
+}
+
+function renderInfo() {
+  $("title").textContent = info.title || t("toy");
+  document.title = (info.title || t("toy")) + " · APxxPlug";
+  $("desc").textContent = info.desc || "";
+  const presets = info.presets || [];
+  chips($("presets"), presets.map(p => p.name), () => presets.findIndex(p => p.name === state?.pattern?.name),
+    i => send({ type: "pattern", pattern: presets[i], restart: true }));
+  render();
+}
+
+function render() {
+  $("falls").sync?.(); $("modes").sync?.(); $("presets").sync?.(); $("editor").syncAll?.();
+  $("fallbox").classList.toggle("hidden", !prefs.fall);
+  faders.forEach(f => f());
+  if (!state) return;
+  if (state.online === false) { setStatus(t("offline"), true); $("out").textContent = "–"; return; }
+  const who = { local: t("owner"), intiface: "Intiface", remote: t("remote") }[state.source] || state.source;
+  const cap = info && info.cap < 100 ? t("cap", info.cap) : "";
+  setStatus(t("joined", who, state.controllers ?? "?") + cap);
+  $("out").textContent = state.out + "%";
+  const power = state.level / 100, tempo = tempoFrac(state.speed);
+  for (const [p, xa, ya] of pads) {
+    const v = a => a === 1 ? power : a === 2 ? tempo : 0;
+    p.fallPerSec = prefs.fall && (xa === 1 || ya === 1) ? 1 / prefs.fallSec : 0;
+    p.show(v(xa), v(ya));
+  }
+  drawWave();
+}
+
+function drawWave() {
+  const c = $("wave"), g = c.getContext("2d"), p = state?.pattern; if (!p) return;
+  const span = Math.max(4, Math.min(60, p.period * 3, p.envelope !== "NONE" ? p.envelopePeriod : 1e9));
+  g.clearRect(0, 0, c.width, c.height);
+  g.strokeStyle = "#ec407a"; g.lineWidth = 3; g.beginPath();
+  for (let x = 0; x <= c.width; x += 2) {
+    const y = c.height - 6 - at(p, x / c.width * span) * (c.height - 12);
+    x ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.stroke();
+}
+
+// ---------------------------------------------------------------- public list
+// Hosts that opted in keep a plain retained entry at apxxplug/v1/pub/<room>. Anyone can write there: validate, textContent only.
+const LOBBY = "apxxplug/v1/pub/";
+function lobby() {
+  $("lobby").classList.remove("hidden");
+  const seen = new Map();
+  let idx = 0, tries = 0, sock = null;
+  const draw = () => {
+    if (!sock || sock.readyState !== 1) return;
+    const now = Date.now();
+    const rows = [...seen.values()].filter(e => Math.abs(now - e.ts) < 300000).sort((a, b) => b.ts - a.ts);
+    $("lstatus").textContent = rows.length ? t("list_n", rows.length) : t("list_empty");
+    $("list").replaceChildren(...rows.map(e => {
+      const c = el("div", "card entry");
+      const b = el("button", "primary", t(e.k ? "control" : "control_pw"));
+      b.onclick = () => {
+        const q = new URLSearchParams({ r: e.r });
+        if (e.k) q.set("k", e.k);
+        if (e.b !== DEFAULT_BROKERS[0]) q.set("b", e.b);
+        location.hash = q.toString();
+      };
+      c.append(el("h3", "", e.title || t("toy")), el("p", "", e.desc), b);
+      return c;
+    }));
+  };
+  const go = () => {
+    const url = BROKERS[idx % BROKERS.length];
+    $("lstatus").textContent = t("connecting_to", new URL(url).hostname);
+    sock = new WebSocket(url, "mqtt"); sock.binaryType = "arraybuffer";
+    sock.onopen = () => sock.send(mqttConnect(me + Math.random().toString(36).slice(2, 6)));
+    sock.onmessage = ev => {
+      for (const m of mqttParse(new Uint8Array(ev.data))) {
+        if (m.type === 2) { sock.send(mqttSub(1, [LOBBY + "+"])); tries = 0; }
+        if (m.type !== 3 || !m.topic.startsWith(LOBBY)) continue;
+        const r = m.topic.slice(LOBBY.length);
+        let e = null; try { e = JSON.parse(dec.decode(m.payload)); } catch {}
+        if (!/^[\w-]{16}$/.test(r) || !e || typeof e !== "object" || (e.k != null && !/^[\w-]{43}$/.test(e.k))) { seen.delete(r); continue; }
+        seen.set(r, { r, b: url, k: e.k, title: String(e.title ?? "").slice(0, 80), desc: String(e.desc ?? "").slice(0, 300), ts: +e.ts || 0 });
+      }
+      draw();
+    };
+    sock.onclose = () => {
+      sock = null; idx++;
+      const d = Math.min(30000, 1000 * 2 ** Math.min(5, tries++));
+      $("lstatus").textContent = t("retry", Math.round(d / 1000));
+      setTimeout(go, d);
+    };
+  };
+  go();
+  setInterval(draw, 30000);
+  setInterval(() => sock && sock.readyState === 1 && sock.send(new Uint8Array([0xC0, 0])), 20000);
+}
+
+// ---------------------------------------------------------------- start
+async function start() {
+  $("title").textContent = t("connecting"); setStatus(t("connecting")); $("lstatus").textContent = t("connecting");
+  if (!ROOM) return lobby();
+  if (params.get("k")) key = await keyFromLink(params.get("k"));
+  else {
+    const pw = sessionStorage.getItem("pw:" + ROOM);
+    if (!pw) { $("login").classList.remove("hidden"); return; }
+    key = await keyFromPassword(pw);
+  }
+  $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+  if (!pads.length) { buildControls(); buildEditor(); }
+  render();
+  connect();
+  setInterval(() => send({ type: "hello" }), 5000); // the owner drops controllers silent for 20 s
+  setInterval(() => ws && ws.readyState === 1 && ws.send(new Uint8Array([0xC0, 0])), 20000);
+}
+$("pwgo").onclick = () => { sessionStorage.setItem("pw:" + ROOM, $("pw").value); $("pw").value = ""; start(); };
+$("pw").addEventListener("keydown", e => e.key === "Enter" && $("pwgo").click());
+window.addEventListener("hashchange", () => location.reload()); // list <-> room
+if (!crypto.subtle) document.body.prepend(el("p", "bad", t("https")));
+start();
+</script>
+</body>
+</html>
