@@ -291,18 +291,18 @@ function at(s, t) {
 
 // ---------------------------------------------------------------- Pad, JS copy of Pad.kt
 // Horizontal (H), vertical (V) or 2D (XY: x = tempo, y = power). The whole area is the hitbox.
-// The power axis can sink by itself after release (fallPerSec > 0).
+// The power axis can sink by itself (fallPerSec > 0).
 const H = 0, V = 1, XY = 2;
 class Pad {
   constructor(mode, label, cls) {
-    Object.assign(this, { mode, label, x: 0, y: 0, held: false, falling: false, quiet: 0, fallPerSec: 0, onChange: () => {} });
+    Object.assign(this, { mode, label, x: 0, y: 0, held: false, falling: false, quiet: 0, rate: 0, onChange: () => {} });
     this.el = el("canvas", "pad " + (cls || ["pad-h", "pad-v", "pad-xy"][mode]));
     this.el.addEventListener("pointerdown", e => { this.el.setPointerCapture(e.pointerId); this.held = true; this.falling = false; this.move(e); });
     this.el.addEventListener("pointermove", e => this.held && this.move(e));
     const up = () => {
       if (!this.held) return;
       this.held = false; this.quiet = performance.now() + 700; // remote state lags behind the finger
-      if (this.fallPerSec > 0 && this.power() > 0) { this.falling = true; this.last = performance.now(); requestAnimationFrame(this.fall); }
+      if (this.rate > 0) this.startFall();
       this.draw();
     };
     this.el.addEventListener("pointerup", up);
@@ -310,6 +310,17 @@ class Pad {
     new ResizeObserver(() => this.draw()).observe(this.el);
   }
   power() { return this.mode === H ? this.x : this.y; }
+  // Sink speed of the power axis after release, 0 = the ball stays. Turning it on sinks a resting ball at once.
+  get fallPerSec() { return this.rate; }
+  set fallPerSec(v) {
+    const turnedOn = v > 0 && this.rate === 0;
+    this.rate = v;
+    if (v === 0) this.falling = false; else if (turnedOn) this.startFall();
+  }
+  startFall() {
+    if (this.held || this.falling || this.power() <= 0 || !this.el.offsetParent) return;
+    this.falling = true; this.last = performance.now(); requestAnimationFrame(this.fall);
+  }
   radius() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
     return this.mode === H ? h / 2 : this.mode === V ? w / 2 : 28;
@@ -329,7 +340,7 @@ class Pad {
   cancelFall() { this.falling = false; this.quiet = 0; }
   fall = () => {
     if (!this.falling) return;
-    const now = performance.now(), p = Math.max(0, this.power() - this.fallPerSec * (now - this.last) / 1000);
+    const now = performance.now(), p = Math.max(0, this.power() - this.rate * (now - this.last) / 1000);
     this.last = now;
     this.mode === H ? this.set(p, this.y) : this.set(this.x, p);
     if (p > 0) requestAnimationFrame(this.fall); else { this.falling = false; this.quiet = now + 700; }
