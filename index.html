@@ -42,6 +42,7 @@
   button:active { filter:brightness(1.25); }
   button.on, button.primary { background:var(--acc); }
   #stop { background:var(--red); font-size:1.7rem; min-height:76px; margin-top:14px; }
+  .locked { opacity:.35; pointer-events:none; }
   .grid { display:grid; gap:6px; margin-top:8px; }
   .g2 { grid-template-columns:repeat(2, 1fr); } .g3 { grid-template-columns:repeat(3, 1fr); } .g4 { grid-template-columns:repeat(4, 1fr); }
   .grid button { font-size:.92rem; min-height:48px; padding:10px 6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -86,6 +87,7 @@
     <h2 data-t="lobby_title"></h2>
     <p data-t="lobby_text"></p>
     <div id="lstatus" class="help"></div>
+    <input id="search" type="search">
     <div id="list"></div>
     <p class="help" data-t="lobby_help"></p>
   </section>
@@ -162,6 +164,8 @@ const L = {
     shapes: ["Constant", "Sine", "Triangle", "Square", "Saw up", "Saw down", "Pulses", "Heartbeat", "Stairs", "Smooth random", "Step random"],
     envs: ["None", "Wave", "Build-up", "Random"],
     https: "This page needs HTTPS.",
+    paused: "The owner stopped the toy. Wait until they resume.", full: "The room is full. Waiting for a free place…",
+    search: "Search names and descriptions", 
   },
   pl: {
     intro_title: "Twój XMoment AP81, twoja apka.",
@@ -192,13 +196,15 @@ const L = {
     shapes: ["Stały", "Sinus", "Trójkąt", "Prostokąt", "Piła w górę", "Piła w dół", "Impulsy", "Serce", "Schodki", "Losowy płynny", "Losowy skokowy"],
     envs: ["Brak", "Fala", "Narastanie", "Losowa"],
     https: "Ta strona wymaga HTTPS.",
+    paused: "Właściciel zatrzymał zabawkę. Poczekaj, aż wznowi.", full: "Pokój jest pełny. Czekam na wolne miejsce…",
+    search: "Szukaj w nazwach i opisach", 
   },
 };
 const LANG = localStorage.getItem("apxxplug.lang") || (navigator.language.startsWith("pl") ? "pl" : "en");
 const t = (k, ...a) => String(L[LANG][k]).replace(/\{(\d)\}/g, (_, i) => a[i]);
 document.documentElement.lang = LANG;
 document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
-$("pw").placeholder = t("password");
+$("pw").placeholder = t("password"); $("search").placeholder = t("search");
 for (const l of ["en", "pl"]) {
   $("lang-" + l).classList.toggle("on", l === LANG);
   $("lang-" + l).onclick = e => { e.preventDefault(); localStorage.setItem("apxxplug.lang", l); location.reload(); };
@@ -208,19 +214,54 @@ for (const l of ["en", "pl"]) {
 const params = new URLSearchParams(location.hash.slice(1));
 const ROOM = params.get("r") || "";
 const DEFAULT_BROKERS = ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"];
-const BROKERS = params.get("b") ? [params.get("b")] : DEFAULT_BROKERS;
+// Own broker in b; d=1: the owner is on the default brokers too.
+// Only wss://: this page is https, the browser blocks plain ws://. With d=1 the owner is on the defaults too: use those.
+const OWN_BROKER = params.get("b"), ALSO_DEFAULTS = params.get("d") === "1";
+const WSS = OWN_BROKER != null && /^wss:\/\/[^\s]+$/.test(OWN_BROKER);
+const BAD_BROKER = OWN_BROKER != null && !WSS && !ALSO_DEFAULTS;
+const BROKERS = WSS ? [OWN_BROKER, ...(ALSO_DEFAULTS ? DEFAULT_BROKERS : [])] : DEFAULT_BROKERS;
 const topic = k => `apxxplug/v1/${ROOM}/${k}`;
 let key = null;
 
 const b64url = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const toB64url = b => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-async function keyFromLink(k) {
-  return crypto.subtle.importKey("raw", b64url(k), "AES-GCM", false, ["encrypt", "decrypt"]);
+const idOf = async pk => toB64url(new Uint8Array(await crypto.subtle.digest("SHA-256", pk)).slice(0, 12));
+
+// Owner signature, same as Envelope.kt: {d, pk, sig}, the room id is the hash of pk. Data, or null if not the owner's.
+async function signed(room, t, msg) {
+  try {
+    const pk = b64url(msg.pk), sig = b64url(msg.sig);
+    if (typeof msg.d !== "string" || pk.length !== 65 || sig.length !== 64) return null;
+    if (await idOf(pk) !== room) return null;
+    const k = await crypto.subtle.importKey("raw", pk, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+    const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, k, sig, enc.encode(t + "\n" + msg.d));
+    return ok ? JSON.parse(msg.d) : null;
+  } catch { return null; }
 }
-async function keyFromPassword(pw) { // must match RemoteLink.deriveKey
-  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveKey"]);
-  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("apxxplug:" + ROOM), iterations: 150000 },
-    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+
+// Our own signature on commands, a new key per visit: the id is its hash, nobody can send in our name.
+let signer = null, me = "";
+async function newSigner() {
+  signer = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  signer.pk = new Uint8Array(await crypto.subtle.exportKey("raw", signer.publicKey));
+  me = await idOf(signer.pk);
+}
+async function sign(t, obj) {
+  const d = JSON.stringify(obj);
+  const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signer.privateKey, enc.encode(t + "\n" + d)));
+  return { d, pk: toB64url(signer.pk), sig: toB64url(sig) };
+}
+
+const importKey = raw => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+async function passwordBits(pw) { // must match RemoteLink.deriveKey
+  const base = await crypto.subtle.importKey("raw", enc.encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode("apxxplug:" + ROOM), iterations: 150000 }, base, 256));
+}
+// Same as RemoteLink.keyCheck: in password links, so a wrong password shows at once.
+async function keyCheck(raw) {
+  const h = await crypto.subtle.digest("SHA-256", new Uint8Array([...enc.encode("apxxplug-check\n"), ...raw]));
+  return toB64url(new Uint8Array(h).slice(0, 6));
 }
 async function seal(t, obj) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -245,18 +286,29 @@ const str = s => { const b = enc.encode(s); return [b.length >> 8, b.length & 25
 const mqttConnect = id => pkt(0x10, new Uint8Array([...str("MQTT"), 4, 0x02, 0, 30, ...str(id)]));
 const mqttSub = (pid, ts) => pkt(0x82, new Uint8Array([pid >> 8, pid & 255, ...ts.flatMap(t => [...str(t), 0])]));
 const mqttPub = (t, payload) => pkt(0x30, new Uint8Array([...str(t), ...payload]));
-function* mqttParse(buf) { // a frame may hold several packets
-  let i = 0;
-  while (i < buf.length) {
-    const h = buf[i++]; let len = 0, mul = 1, b;
-    do { b = buf[i++]; len += (b & 127) * mul; mul *= 128; } while (b & 128);
-    const body = buf.subarray(i, i + len); i += len;
-    if ((h >> 4) === 3) {
-      const tl = (body[0] << 8) | body[1]; let p = 2 + tl;
-      if ((h >> 1) & 3) p += 2;
-      yield { type: 3, topic: dec.decode(body.subarray(2, 2 + tl)), payload: body.slice(p) };
-    } else yield { type: h >> 4, body };
-  }
+// A frame may hold several packets or part of one: the rest waits for the next frame (same as Mqtt.Reader).
+function mqttReader() {
+  let buf = new Uint8Array(0);
+  return function* (bytes) {
+    const all = new Uint8Array(buf.length + bytes.length); all.set(buf); all.set(bytes, buf.length);
+    let i = 0;
+    while (true) {
+      let j = i + 1, len = 0, mul = 1, b;
+      do {
+        if (j >= all.length) { buf = all.slice(i); return; } // header not complete yet
+        b = all[j++]; len += (b & 127) * mul; mul *= 128;
+        if (j - i > 5) { buf = new Uint8Array(0); return; } // broken length: drop the stream
+      } while (b & 128);
+      if (len > 1000000) { buf = new Uint8Array(0); return; } // nothing of ours is this big: do not buffer it
+      if (all.length < j + len) { buf = all.slice(i); return; }
+      const h = all[i], body = all.subarray(j, j + len); i = j + len;
+      if ((h >> 4) === 3) {
+        const tl = (body[0] << 8) | body[1]; let p = 2 + tl;
+        if ((h >> 1) & 3) p += 2;
+        yield { type: 3, topic: dec.decode(body.subarray(2, 2 + tl)), payload: body.slice(p) };
+      } else yield { type: h >> 4, body };
+    }
+  };
 }
 
 // ---------------------------------------------------------------- patterns, JS copy of Patterns.kt
@@ -289,7 +341,7 @@ function at(s, t) {
   return Math.min(1, Math.max(0, v));
 }
 
-// ---------------------------------------------------------------- Pad, JS copy of Pad.kt
+// ---------------------------------------------------------------- Pad, based on Pad.kt (here the page sinks the ball itself)
 // Horizontal (H), vertical (V) or 2D (XY: x = tempo, y = power). The whole area is the hitbox.
 // The power axis can sink by itself (fallPerSec > 0).
 const H = 0, V = 1, XY = 2;
@@ -319,7 +371,7 @@ class Pad {
   }
   startFall() {
     if (this.held || this.falling || this.power() <= 0 || !this.el.offsetParent) return;
-    this.falling = true; this.last = performance.now(); requestAnimationFrame(this.fall);
+    this.falling = true; this.last = performance.now(); this.next();
   }
   radius() {
     const w = this.el.clientWidth, h = this.el.clientHeight;
@@ -338,12 +390,14 @@ class Pad {
     this.x = x; this.y = y; this.draw();
   }
   cancelFall() { this.falling = false; this.quiet = 0; }
+  // A hidden tab gets no animation frames: keep sinking on a timer there, or the level would stay up.
+  next() { document.hidden ? setTimeout(this.fall, 200) : requestAnimationFrame(this.fall); }
   fall = () => {
     if (!this.falling) return;
     const now = performance.now(), p = Math.max(0, this.power() - this.rate * (now - this.last) / 1000);
     this.last = now;
     this.mode === H ? this.set(p, this.y) : this.set(this.x, p);
-    if (p > 0) requestAnimationFrame(this.fall); else { this.falling = false; this.quiet = now + 700; }
+    if (p > 0) this.next(); else { this.falling = false; this.quiet = now + 700; }
   };
   draw() {
     const c = this.el, w = c.clientWidth, h = c.clientHeight;
@@ -370,15 +424,24 @@ class Pad {
 }
 
 // ---------------------------------------------------------------- session
-const me = "w" + Math.random().toString(36).slice(2, 10);
+const randomId = () => toB64url(crypto.getRandomValues(new Uint8Array(9)));
 let ws = null, brokerIdx = 0, seq = 0, clockOffset = 0, info = null, state = null, retry = 0;
+let heard = false, lastNow = 0, upSince = 0; // heard: the owner answered on this connection; lastNow: older state = replay
+const SILENCE_MS = 25000; // owner sends state every 10 s while we are in
+let silenceTimer = 0, ackTimer = 0;
 const pending = new Map(); let lastSend = 0, flushTimer = 0;
 
-async function send(cmd) {
-  if (!ws || ws.readyState !== 1) return;
-  Object.assign(cmd, { id: me, seq: ++seq, ts: Date.now() + clockOffset });
-  lastSend = Date.now();
-  ws.send(mqttPub(topic("c"), await seal(topic("c"), cmd)));
+// Sends go one after another: encryption is async, and the owner drops a lower seq that arrives late.
+let sendChain = Promise.resolve();
+function send(cmd) {
+  sendChain = sendChain.then(async () => {
+    if (!ws || ws.readyState !== 1) return;
+    Object.assign(cmd, { seq: ++seq, ts: Date.now() + clockOffset });
+    lastSend = Date.now();
+    const blob = await seal(topic("c"), await sign(topic("c"), cmd));
+    if (ws && ws.readyState === 1) ws.send(mqttPub(topic("c"), blob));
+  }).catch(() => {});
+  return sendChain;
 }
 // Slider streams: at most one burst per 80 ms, latest value per command type wins.
 function sendSoon(cmd) {
@@ -392,33 +455,60 @@ function flush() { const all = [...pending.values()]; pending.clear(); all.forEa
 function connect() {
   const url = BROKERS[brokerIdx % BROKERS.length];
   setStatus(t("connecting_to", new URL(url).hostname));
-  ws = new WebSocket(url, "mqtt");
-  ws.binaryType = "arraybuffer";
-  ws.onopen = () => ws.send(mqttConnect(me + Math.random().toString(36).slice(2, 6)));
-  ws.onmessage = async ev => {
-    for (const m of mqttParse(new Uint8Array(ev.data))) {
-      if (m.type === 2) { ws.send(mqttSub(1, [topic("i"), topic("s")])); retry = 0; send({ type: "hello" }); setStatus(t("waiting_owner")); }
-      if (m.type !== 3) continue;
-      const data = await open(m.topic, m.payload);
-      if (!data) { if (m.topic === topic("i")) badKey(); continue; }
+  const sock = ws = new WebSocket(url, "mqtt");
+  sock.binaryType = "arraybuffer";
+  const read = mqttReader();
+  let chain = Promise.resolve(); // handled one after another: checks are async, order matters (replays)
+  clearTimeout(ackTimer); ackTimer = setTimeout(() => sock.close(), 15000); // no answer from the broker
+  sock.onopen = () => sock.send(mqttConnect(randomId()));
+  sock.onmessage = ev => { chain = chain.then(async () => {
+    for (const m of read(new Uint8Array(ev.data))) {
+      if (ws !== sock) return;
+      if (m.type === 2) {
+        clearTimeout(ackTimer);
+        if (m.body[1] !== 0) { sock.close(); return; } // refused
+        sock.send(mqttSub(1, [topic("i"), topic("s")])); upSince = Date.now();
+        heard = false; send({ type: "hello", want: true }); setStatus(t("waiting_owner")); // ask again: maybe a new broker or owner session
+        quiet();
+      }
+      if (m.type !== 3 || (m.topic !== topic("i") && m.topic !== topic("s")) || m.payload.length > 262144) continue;
+      const sealed = await open(m.topic, m.payload);
+      const data = sealed && await signed(ROOM, m.topic, sealed);
+      if (!data) continue; // junk or not from the owner: ignore
       if (m.topic === topic("i")) { info = data; renderInfo(); }
-      if (m.topic === topic("s")) { state = data; if (data.now) clockOffset = data.now - Date.now(); render(); }
+      if (m.topic === topic("s")) {
+        if (!(data.now > lastNow) || Math.abs(data.now - Date.now()) > 600000) continue; // replay of an old state
+        lastNow = data.now; state = data; clockOffset = data.now - Date.now(); quiet(); render();
+      }
+      heard = true;
     }
-  };
-  ws.onclose = () => {
-    ws = null; brokerIdx++;
+  }).catch(() => {}); };
+  sock.onclose = () => {
+    clearTimeout(ackTimer); clearTimeout(silenceTimer);
+    if (ws !== sock) return;
+    ws = null;
+    if (upSince && Date.now() - upSince > 30000) retry = 0; // a broker that drops us at once keeps backing off
+    upSince = 0;
+    if (retry % 2) brokerIdx++; // same broker twice, then the next one
     const d = Math.min(30000, 1000 * 2 ** Math.min(5, retry++));
     setStatus(t("retry", Math.round(d / 1000)), true);
     setTimeout(connect, d);
   };
 }
 
-function badKey() {
-  if (params.get("k")) return setStatus(t("bad_link"), true);
+// Owner silent: show it offline; with more brokers it may be on another one, so move on.
+function quiet() {
+  clearTimeout(silenceTimer);
+  silenceTimer = setTimeout(() => {
+    if (state) { state.online = false; render(); }
+    if (BROKERS.length > 1 && ws) { retry = 0; brokerIdx++; ws.close(); }
+  }, SILENCE_MS);
+}
+
+function wrongPassword() {
   sessionStorage.removeItem("pw:" + ROOM);
   $("app").classList.add("hidden"); $("login").classList.remove("hidden");
   $("loginmsg").textContent = t("wrong_pw");
-  if (ws) { ws.onclose = null; ws.close(); ws = null; }
 }
 
 function setStatus(t, bad) { $("status").textContent = t; $("status").classList.toggle("bad", !!bad); }
@@ -513,10 +603,15 @@ function render() {
   $("fallbox").classList.toggle("hidden", !prefs.fall);
   faders.forEach(f => f());
   if (!state) return;
+  const full = state.slots > 0 && Array.isArray(state.in) && !state.in.includes(me) && state.in.length >= state.slots;
+  const blocked = state.online === false || state.paused || full;
+  for (const id of ["modes", "pads", "falls", "fallbox", "presets", "editor"]) $(id).classList.toggle("locked", !!blocked);
   if (state.online === false) { setStatus(t("offline"), true); $("out").textContent = "–"; return; }
   const who = { local: t("owner"), intiface: "Intiface", remote: t("remote") }[state.source] || state.source;
   const cap = info && info.cap < 100 ? t("cap", info.cap) : "";
-  setStatus(t("joined", who, state.controllers ?? "?") + cap);
+  if (state.paused) setStatus(t("paused"), true);
+  else if (full) setStatus(t("full"), true);
+  else setStatus(t("joined", who, state.controllers ?? "?") + cap);
   $("out").textContent = state.out + "%";
   const power = state.level / 100, tempo = tempoFrac(state.speed);
   for (const [p, xa, ya] of pads) {
@@ -540,24 +635,26 @@ function drawWave() {
 }
 
 // ---------------------------------------------------------------- public list
-// Hosts that opted in keep a plain retained entry at apxxplug/v1/pub/<room>. Anyone can write there: validate, textContent only.
+// Listed owners answer on apxxplug/v1/pub/<room> with a signed entry, and every 60 s. Nothing is retained. Text goes in as textContent only.
 const LOBBY = "apxxplug/v1/pub/";
 function lobby() {
   $("lobby").classList.remove("hidden");
   const seen = new Map();
-  let idx = 0, tries = 0, sock = null;
+  let idx = 0, tries = 0, sock = null, chain = Promise.resolve(), upAt = 0;
+  $("search").oninput = () => draw();
   const draw = () => {
     if (!sock || sock.readyState !== 1) return;
     const now = Date.now();
-    const rows = [...seen.values()].filter(e => Math.abs(now - e.ts) < 300000).sort((a, b) => b.ts - a.ts);
-    $("lstatus").textContent = rows.length ? t("list_n", rows.length) : t("list_empty");
+    const all = [...seen.values()].filter(e => Math.abs(now - e.ts) < 300000).sort((a, b) => b.ts - a.ts);
+    const q = $("search").value.trim().toLowerCase();
+    const rows = q ? all.filter(e => (e.title + "\n" + e.desc).toLowerCase().includes(q)) : all;
+    $("lstatus").textContent = all.length ? t("list_n", all.length) : t("list_empty");
     $("list").replaceChildren(...rows.map(e => {
       const c = el("div", "card entry");
       const b = el("button", "primary", t(e.k ? "control" : "control_pw"));
       b.onclick = () => {
         const q = new URLSearchParams({ r: e.r });
-        if (e.k) q.set("k", e.k);
-        if (e.b !== DEFAULT_BROKERS[0]) q.set("b", e.b);
+        if (e.k) q.set("k", e.k); else if (e.c) q.set("c", e.c); // owners on the list are on all default brokers
         location.hash = q.toString();
       };
       c.append(el("h3", "", e.title || t("toy")), el("p", "", e.desc), b);
@@ -568,20 +665,34 @@ function lobby() {
     const url = BROKERS[idx % BROKERS.length];
     $("lstatus").textContent = t("connecting_to", new URL(url).hostname);
     sock = new WebSocket(url, "mqtt"); sock.binaryType = "arraybuffer";
-    sock.onopen = () => sock.send(mqttConnect(me + Math.random().toString(36).slice(2, 6)));
-    sock.onmessage = ev => {
-      for (const m of mqttParse(new Uint8Array(ev.data))) {
-        if (m.type === 2) { sock.send(mqttSub(1, [LOBBY + "+"])); tries = 0; }
-        if (m.type !== 3 || !m.topic.startsWith(LOBBY)) continue;
+    const read = mqttReader(), s = sock;
+    const ack = setTimeout(() => s.close(), 15000); // no answer from the broker
+    sock.onopen = () => sock.send(mqttConnect(randomId()));
+    // Checked one after another, so an entry and its removal keep their order.
+    sock.onmessage = ev => { chain = chain.then(async () => {
+      for (const m of read(new Uint8Array(ev.data))) {
+        if (m.type === 2) {
+          clearTimeout(ack);
+          if (m.body[1] !== 0) { sock.close(); return; }
+          sock.send(mqttSub(1, [LOBBY + "+"])); sock.send(mqttPub("apxxplug/v1/ask", new Uint8Array(0))); upAt = Date.now(); // listed owners answer
+        }
+        if (m.type !== 3 || !m.topic.startsWith(LOBBY) || m.payload.length > 4096) continue;
         const r = m.topic.slice(LOBBY.length);
-        let e = null; try { e = JSON.parse(dec.decode(m.payload)); } catch {}
-        if (!/^[\w-]{16}$/.test(r) || !e || typeof e !== "object" || (e.k != null && !/^[\w-]{43}$/.test(e.k))) { seen.delete(r); continue; }
-        seen.set(r, { r, b: url, k: e.k, title: String(e.title ?? "").slice(0, 80), desc: String(e.desc ?? "").slice(0, 300), ts: +e.ts || 0 });
+        if (!/^[\w-]{16}$/.test(r)) continue;
+        if (!m.payload.length) { seen.delete(r); continue; } // owner left the list
+        let e = null; try { e = await signed(r, m.topic, JSON.parse(dec.decode(m.payload))); } catch {}
+        if (!e || typeof e !== "object" || (e.k != null && !/^[\w-]{43}$/.test(e.k))) continue; // junk from someone else
+        if (!seen.has(r) && seen.size >= 300) continue;
+        const c = typeof e.c === "string" && /^[\w-]{8}$/.test(e.c) ? e.c : null;
+        seen.set(r, { r, k: e.k, c, title: String(e.title ?? "").slice(0, 80), desc: String(e.desc ?? "").slice(0, 300), ts: +e.ts || 0 });
       }
       draw();
-    };
+    }).catch(() => {}); };
     sock.onclose = () => {
+      clearTimeout(ack);
       sock = null; idx++;
+      if (upAt && Date.now() - upAt > 30000) tries = 0;
+      upAt = 0;
       const d = Math.min(30000, 1000 * 2 ** Math.min(5, tries++));
       $("lstatus").textContent = t("retry", Math.round(d / 1000));
       setTimeout(go, d);
@@ -596,19 +707,33 @@ function lobby() {
 async function start() {
   $("title").textContent = t("connecting"); setStatus(t("connecting")); $("lstatus").textContent = t("connecting");
   if (!ROOM) return lobby();
-  if (params.get("k")) key = await keyFromLink(params.get("k"));
+  const k = params.get("k"), c = params.get("c");
+  if (!/^[\w-]{16}$/.test(ROOM) || BAD_BROKER || (k != null && !/^[\w-]{43}$/.test(k)) || (c != null && !/^[\w-]{8}$/.test(c))) {
+    $("app").classList.remove("hidden"); return setStatus(t("bad_link"), true); // cut or mangled link
+  }
+  if (k) key = await importKey(b64url(k));
   else {
     const pw = sessionStorage.getItem("pw:" + ROOM);
     if (!pw) { $("login").classList.remove("hidden"); return; }
-    key = await keyFromPassword(pw);
+    const raw = await passwordBits(pw);
+    if (c && await keyCheck(raw) !== c) return wrongPassword();
+    key = await importKey(raw);
   }
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   if (!pads.length) { buildControls(); buildEditor(); }
   render();
+  await newSigner();
   connect();
-  setInterval(() => send({ type: "hello" }), 5000); // the owner drops controllers silent for 20 s
-  setInterval(() => ws && ws.readyState === 1 && ws.send(new Uint8Array([0xC0, 0])), 20000);
+  if (!timersOn) { // start() runs again after a wrong password: do not stack the timers
+    timersOn = true;
+    setInterval(() => send({ type: "hello", want: !heard }), 5000); // owner drops controllers silent for 15 s; want = send info and state
+    setInterval(() => ws && ws.readyState === 1 && ws.send(new Uint8Array([0xC0, 0])), 20000);
+    // Background tabs get slow timers: say hello as soon as we are visible again.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) send({ type: "hello", want: !heard }); });
+    addEventListener("pagehide", () => send({ type: "bye" })); // owner forgets us now, best effort
+  }
 }
+let timersOn = false;
 $("pwgo").onclick = () => { sessionStorage.setItem("pw:" + ROOM, $("pw").value); $("pw").value = ""; start(); };
 $("pw").addEventListener("keydown", e => e.key === "Enter" && $("pwgo").click());
 window.addEventListener("hashchange", () => location.reload()); // list <-> room
