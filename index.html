@@ -59,6 +59,19 @@
   .entry h3 { margin:0 0 4px; font-size:1.1rem; }
   .entry button { margin-top:10px; }
   footer { margin-top:28px; text-align:center; }
+  .row { display:flex; gap:8px; align-items:center; } .row input { flex:1; } .row button { width:56px; flex:none; margin-top:10px; }
+  /* Chat: bar at the bottom while in a room, tap to open */
+  body.chat-on main { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  #chat { position:fixed; left:0; right:0; bottom:0; background:var(--card); border-top:1px solid var(--field); padding-bottom:env(safe-area-inset-bottom); }
+  #chat > * { max-width:560px; margin:0 auto; }
+  #chathead { display:flex; align-items:center; gap:10px; padding:12px 16px; cursor:pointer; user-select:none; }
+  #chathead b { flex:none; } #chatlast { flex:1; min-width:0; color:var(--mute); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:.92rem; }
+  #chatbadge { background:var(--acc); border-radius:11px; min-width:22px; padding:0 6px; text-align:center; font-size:.8rem; font-weight:700; }
+  #chatlines { height:min(230px, 40vh); overflow-y:auto; padding:4px 12px 8px; display:flex; flex-direction:column; gap:6px; }
+  .msg { align-self:flex-start; max-width:80%; background:var(--field); border-radius:14px; padding:8px 12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .msg b { display:block; } .msg.mine { align-self:flex-end; background:#5a2440; }
+  #chatform { display:flex; gap:8px; padding:0 12px 10px; } #chatform input { flex:1; margin:0; } #chatform button { width:56px; flex:none; }
+  #chatform :disabled { opacity:.35; }
 </style>
 </head>
 <body>
@@ -86,6 +99,7 @@
     </div>
     <h2 data-t="lobby_title"></h2>
     <p data-t="lobby_text"></p>
+    <div class="row"><input id="chatname" maxlength="32"><button id="dice" type="button">🎲</button></div>
     <div id="lstatus" class="help"></div>
     <input id="search" type="search">
     <div id="list"></div>
@@ -119,6 +133,14 @@
     </details>
     <p class="help" style="margin-top:18px"><span data-t="e2e"></span> · <a href="./" data-t="public_list"></a></p>
   </section>
+
+  <div id="chat" class="hidden">
+    <div id="chathead"><b data-t="chat"></b><span id="chatlast"></span><span id="chatbadge" class="hidden"></span><span id="chatarrow">▴</span></div>
+    <div id="chatbody" class="hidden">
+      <div id="chatlines"></div>
+      <form id="chatform"><input id="chatin" maxlength="500" autocomplete="off" enterkeyhint="send"><button class="primary">➤</button></form>
+    </div>
+  </div>
 
   <footer class="help">
     <a href="https://github.com/apxxplug/apxxplug" data-t="source"></a> ·
@@ -165,7 +187,9 @@ const L = {
     envs: ["None", "Wave", "Build-up", "Random"],
     https: "This page needs HTTPS.",
     paused: "The owner stopped the toy. Wait until they resume.", full: "The room is full. Waiting for a free place…",
-    search: "Search names and descriptions", 
+    search: "Search names and descriptions",
+    chat: "Chat", chat_hint: "Write a message", chat_you: "You", chat_name: "Your name in the chat", chat_random: "Random name",
+    chat_empty: "No messages yet. Messages are not saved anywhere: they are gone when you close the page.", chat_empty_short: "no messages yet",
   },
   pl: {
     intro_title: "Twój XMoment AP81, twoja apka.",
@@ -197,7 +221,9 @@ const L = {
     envs: ["Brak", "Fala", "Narastanie", "Losowa"],
     https: "Ta strona wymaga HTTPS.",
     paused: "Właściciel zatrzymał zabawkę. Poczekaj, aż wznowi.", full: "Pokój jest pełny. Czekam na wolne miejsce…",
-    search: "Szukaj w nazwach i opisach", 
+    search: "Szukaj w nazwach i opisach",
+    chat: "Czat", chat_hint: "Napisz wiadomość", chat_you: "Ty", chat_name: "Twoja nazwa w czacie", chat_random: "Losowa nazwa",
+    chat_empty: "Na razie cisza. Wiadomości nie są nigdzie zapisywane: znikają po zamknięciu strony.", chat_empty_short: "na razie cisza",
   },
 };
 const LANG = localStorage.getItem("apxxplug.lang") || (navigator.language.startsWith("pl") ? "pl" : "en");
@@ -205,6 +231,7 @@ const t = (k, ...a) => String(L[LANG][k]).replace(/\{(\d)\}/g, (_, i) => a[i]);
 document.documentElement.lang = LANG;
 document.querySelectorAll("[data-t]").forEach(e => e.textContent = t(e.dataset.t));
 $("pw").placeholder = t("password"); $("search").placeholder = t("search");
+$("chatname").placeholder = t("chat_name"); $("chatin").placeholder = t("chat_hint"); $("dice").title = t("chat_random");
 for (const l of ["en", "pl"]) {
   $("lang-" + l).classList.toggle("on", l === LANG);
   $("lang-" + l).onclick = e => { e.preventDefault(); localStorage.setItem("apxxplug.lang", l); location.reload(); };
@@ -426,7 +453,7 @@ class Pad {
 // ---------------------------------------------------------------- session
 const randomId = () => toB64url(crypto.getRandomValues(new Uint8Array(9)));
 let ws = null, brokerIdx = 0, seq = 0, clockOffset = 0, info = null, state = null, retry = 0;
-let heard = false, lastNow = 0, upSince = 0; // heard: the owner answered on this connection; lastNow: older state = replay
+let heard = false, lastNow = 0, lastChatNow = 0, upSince = 0; // heard: the owner answered on this connection; lastNow: older state = replay
 const SILENCE_MS = 25000; // owner sends state every 10 s while we are in
 let silenceTimer = 0, ackTimer = 0;
 const pending = new Map(); let lastSend = 0, flushTimer = 0;
@@ -467,11 +494,11 @@ function connect() {
       if (m.type === 2) {
         clearTimeout(ackTimer);
         if (m.body[1] !== 0) { sock.close(); return; } // refused
-        sock.send(mqttSub(1, [topic("i"), topic("s")])); upSince = Date.now();
+        sock.send(mqttSub(1, [topic("i"), topic("s"), topic("m")])); upSince = Date.now();
         heard = false; send({ type: "hello", want: true }); setStatus(t("waiting_owner")); // ask again: maybe a new broker or owner session
         quiet();
       }
-      if (m.type !== 3 || (m.topic !== topic("i") && m.topic !== topic("s")) || m.payload.length > 262144) continue;
+      if (m.type !== 3 || ![topic("i"), topic("s"), topic("m")].includes(m.topic) || m.payload.length > 262144) continue;
       const sealed = await open(m.topic, m.payload);
       const data = sealed && await signed(ROOM, m.topic, sealed);
       if (!data) continue; // junk or not from the owner: ignore
@@ -479,6 +506,12 @@ function connect() {
       if (m.topic === topic("s")) {
         if (!(data.now > lastNow) || Math.abs(data.now - Date.now()) > 600000) continue; // replay of an old state
         lastNow = data.now; state = data; clockOffset = data.now - Date.now(); quiet(); render();
+      }
+      if (m.topic === topic("m")) {
+        if (!(data.now > lastChatNow) || Math.abs(data.now - Date.now()) > 600000) continue; // replay
+        lastChatNow = data.now;
+        const from = String(data.from ?? "");
+        chatAdd({ from, name: chatName(data.name), text: chatText(data.text), mine: from === me });
       }
       heard = true;
     }
@@ -511,7 +544,8 @@ function wrongPassword() {
   $("loginmsg").textContent = t("wrong_pw");
 }
 
-function setStatus(t, bad) { $("status").textContent = t; $("status").classList.toggle("bad", !!bad); }
+function setStatus(t, bad) { $("status").textContent = t; $("status").classList.toggle("bad", !!bad); if (chatOn) renderChat(); }
+let chatOn = false;
 
 // ---------------------------------------------------------------- controls
 const saved = JSON.parse(localStorage.getItem("apxxplug") || "{}");
@@ -634,6 +668,67 @@ function drawWave() {
   g.stroke();
 }
 
+// ---------------------------------------------------------------- chat
+// The owner relays every line on topic m, signed, so we only trust those. Kept in this page only: nothing is saved.
+const chatText = s => String(s ?? "").replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, 500); // same as RemoteLink.chatText
+const chatName = s => chatText(s).slice(0, 32) || "?";
+const ADJ = ("Amber Brave Bright Bold Calm Clever Cosmic Crimson Curious Dancing Dizzy Dreamy Eager Electric Fancy Fierce " +
+  "Fluffy Frosty Gentle Golden Happy Hidden Humble Jolly Lazy Lucky Lunar Mellow Merry Misty Moody Naughty " +
+  "Neon Nimble Noble Pink Playful Proud Purple Quick Quiet Rapid Restless Royal Rusty Shy Silent Silky " +
+  "Silver Sleepy Sly Smooth Sneaky Sparkly Spicy Stormy Sunny Sweet Swift Tender Velvet Wild Witty Zesty").split(" ");
+const NOUN = ("Badger Bear Bee Bunny Cat Cherry Cloud Comet Coyote Crow Deer Dolphin Dragon Eagle Falcon Ferret " +
+  "Finch Fox Gecko Hawk Hedgehog Heron Koala Lemur Leopard Lion Lynx Mango Meteor Mink Moth Mouse " +
+  "Newt Otter Owl Panda Panther Parrot Peach Pebble Penguin Pixel Plum Puma Quokka Rabbit Raven Robin " +
+  "Rocket Seal Shark Sparrow Squirrel Star Swan Tiger Toucan Turtle Viper Walrus Wasp Wolf Wombat").split(" ");
+const randomName = () => { const b = crypto.getRandomValues(new Uint8Array(3)); return `${ADJ[b[0] % ADJ.length]} ${NOUN[b[1] % NOUN.length]} ${10 + b[2] % 90}`; };
+const myName = () => localStorage.getItem("apxxplug.name")?.trim() || (localStorage.setItem("apxxplug.name", randomName()), localStorage.getItem("apxxplug.name"));
+$("chatname").value = myName();
+$("chatname").oninput = () => localStorage.setItem("apxxplug.name", $("chatname").value);
+$("dice").onclick = () => { $("chatname").value = randomName(); $("chatname").oninput(); };
+
+const NAME_COLORS = ["#64b5f6", "#81c784", "#ffb74d", "#ba68c8", "#4dd0e1", "#fff176"]; // same as the app: same person, same color
+const colorOf = id => { // Kotlin's String.hashCode, floorMod
+  const h = [...id].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 0);
+  return NAME_COLORS[((h % NAME_COLORS.length) + NAME_COLORS.length) % NAME_COLORS.length];
+};
+const chat = []; let chatOpen = false, chatTotal = 0, chatSeen = 0;
+function chatAdd(line) {
+  chat.push(line); chatTotal++;
+  if (chat.length > 200) chat.shift();
+  const box = $("chatlines"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.querySelector(".help")?.remove();
+  const m = el("div", "msg" + (line.mine ? " mine" : ""));
+  if (!line.mine) { const n = el("b", "", line.name); n.style.color = line.from ? colorOf(line.from) : "var(--acc)"; m.append(n); }
+  m.append(line.text);
+  box.append(m);
+  if (box.children.length > 200) box.firstChild.remove();
+  if (atEnd || line.mine) box.scrollTop = box.scrollHeight;
+  renderChat();
+}
+function renderChat() {
+  if (chatOpen) chatSeen = chatTotal;
+  const unread = chatTotal - chatSeen, last = chat[chat.length - 1];
+  $("chatbadge").textContent = unread; $("chatbadge").classList.toggle("hidden", !unread);
+  $("chatlast").textContent = last ? `${last.mine ? t("chat_you") : last.name}: ${last.text}` : t("chat_empty_short");
+  $("chatbody").classList.toggle("hidden", !chatOpen); $("chatarrow").textContent = chatOpen ? "▾" : "▴";
+  const full = state && state.slots > 0 && Array.isArray(state.in) && !state.in.includes(me) && state.in.length >= state.slots;
+  const can = !!(ws && ws.readyState === 1 && info && state && state.online !== false && !full);
+  $("chatin").disabled = $("chatform").querySelector("button").disabled = !can;
+  $("chatin").placeholder = can ? t("chat_hint") : $("status").textContent;
+}
+function chatStart() {
+  document.body.classList.add("chat-on"); $("chat").classList.remove("hidden");
+  $("chatlines").replaceChildren(el("p", "help", t("chat_empty")));
+  $("chathead").onclick = () => { chatOpen = !chatOpen; renderChat(); if (chatOpen) $("chatlines").scrollTop = 1e9; };
+  $("chatform").onsubmit = e => {
+    e.preventDefault();
+    const text = chatText($("chatin").value);
+    if (!text || $("chatin").disabled) return;
+    send({ type: "chat", name: chatName(myName()), text }); $("chatin").value = "";
+  };
+  renderChat();
+}
+
 // ---------------------------------------------------------------- public list
 // Listed owners answer on apxxplug/v1/pub/<room> with a signed entry, and every 60 s. Nothing is retained. Text goes in as textContent only.
 const LOBBY = "apxxplug/v1/pub/";
@@ -721,6 +816,7 @@ async function start() {
   }
   $("login").classList.add("hidden"); $("app").classList.remove("hidden");
   if (!pads.length) { buildControls(); buildEditor(); }
+  if (!chatOn) { chatOn = true; chatStart(); }
   render();
   await newSigner();
   connect();
