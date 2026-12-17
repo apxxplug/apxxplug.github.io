@@ -1,0 +1,18 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.apxxplug",
+      "sha256_cert_fingerprints": ["25:69:F6:12:85:FA:12:F3:4A:93:1F:79:5C:EF:5E:8C:57:10:C9:3D:E9:6E:38:0D:2C:07:EF:E0:67:38:2A:33"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.apxxplug.debug",
+      "sha256_cert_fingerprints": ["D3:28:C7:E8:65:40:0B:46:D4:36:BB:B3:3B:64:72:7B:46:8B:42:69:ED:C8:05:63:F2:ED:41:CC:F0:D1:5F:39"]
+    }
+  }
+]

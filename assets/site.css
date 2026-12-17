@@ -1,0 +1,54 @@
+/* Shared by index.html and app.html: colors, header, buttons, fields. */
+:root {
+  color-scheme: light dark;
+  --bg: #fbf7fa; --card: #ffffff; --field: #f2eaf0; --line: #e6dbe3; --ink: #1d1a20; --mute: #6b6170;
+  --acc: #d81b60; --acc-ink: #ffffff; --acc-text: #ad1457; --acc-soft: rgba(216, 27, 96, .12); --red: #c62828; --ok: #2e7d32; --warn: #8a5200;
+  --shadow: 0 1px 2px rgba(30, 10, 25, .06), 0 8px 28px rgba(30, 10, 25, .08);
+  --r: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141216; --card: #1f1c22; --field: #2b2630; --line: #36303b; --ink: #f3eef5; --mute: #a59cab;
+    --acc: #ec407a; --acc-ink: #1a0610; --acc-text: #f48fb1; --acc-soft: rgba(236, 64, 122, .16); --red: #ef5350; --ok: #66bb6a; --warn: #ffa726;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
+  }
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+a { color: var(--acc-text); }
+.hidden { display: none !important; }
+.mute { color: var(--mute); }
+
+.top { display: flex; align-items: center; gap: 16px; max-width: 1080px; margin: 0 auto; padding: 14px 20px; }
+.top .home { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 750; letter-spacing: .02em; margin-right: auto; }
+.top .home svg { width: 30px; height: 30px; }
+.top nav { display: flex; align-items: center; gap: 4px; font-size: .92rem; }
+.top nav a { color: var(--mute); text-decoration: none; padding: 6px 8px; border-radius: 8px; }
+.top nav a:hover, .top nav a.on { color: var(--ink); }
+.top nav a.on { background: var(--field); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: inherit; font-weight: 650; text-decoration: none;
+  border: 0; border-radius: 999px; padding: 12px 22px; min-height: 48px; background: var(--field); color: var(--ink); cursor: pointer;
+  transition: filter .15s, transform .15s, box-shadow .15s; }
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--acc); color: var(--acc-ink); box-shadow: 0 6px 20px var(--acc-soft); }
+.btn.outline { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn:disabled { opacity: .4; cursor: default; }
+
+/* Floating-label field: <label class="field"><input placeholder=" "><span>Label</span></label> */
+.field { position: relative; display: block; margin-top: 12px; }
+.field input { width: 100%; font: inherit; color: var(--ink); background: transparent; border: 1.5px solid var(--line); border-radius: 12px;
+  padding: 22px 14px 8px; outline: none; transition: border-color .15s; }
+.field input:focus { border-color: var(--acc); }
+.field > span { position: absolute; left: 15px; top: 15px; color: var(--mute); pointer-events: none; transition: all .15s; }
+.field input:focus + span, .field input:not(:placeholder-shown) + span { top: 6px; font-size: .75rem; }
+.field input:focus + span { color: var(--acc-text); }
+.field.has-btn input { padding-right: 52px; }
+.field .in-btn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--ink); font-size: 1.25rem; cursor: pointer; }
+.field .in-btn:hover { background: var(--field); }
+
+.foot { max-width: 1080px; margin: 0 auto; padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); color: var(--mute); font-size: .88rem; text-align: center; }
+.foot a { color: var(--mute); }
