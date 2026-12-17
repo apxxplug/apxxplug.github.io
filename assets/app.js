@@ -330,6 +330,7 @@ async function onOwner(payload) {
 }
 
 // ---------------------------------------------------------------- connection: one broker at a time (spec: Controller state machine)
+const hostOf = url => { try { return new URL(url).hostname; } catch { return url; } }; // the broker check lets odd hosts through
 const SILENCE_MS = 25000;
 let brokerIdx = 0, retry = 0, upSince = 0, silentTries = 0, silenceTimer = 0, statusText = "", joinedAt = 0;
 function connect() {
@@ -337,7 +338,7 @@ function connect() {
   let sock;
   const url = BROKERS[brokerIdx % BROKERS.length];
   try { sock = ws = new WebSocket(url, "mqtt"); } catch { ws = null; return reconnect(url); }
-  statusText = t("connecting_to", new URL(url).hostname); render();
+  statusText = t("connecting_to", hostOf(url)); render();
   sock.binaryType = "arraybuffer";
   const read = P.mqttReader();
   let chain = Promise.resolve(); // handled one after another: checks are async, order matters (replays)
@@ -368,7 +369,7 @@ function reconnect(url) {
   upSince = 0;
   if (retry % 2) brokerIdx++; // the same broker twice, then the next one
   const d = Math.min(30000, 1000 * 2 ** Math.min(5, retry++));
-  statusText = t("retry", new URL(url).hostname, Math.round(d / 1000)); render();
+  statusText = t("retry", hostOf(url), Math.round(d / 1000)); render();
   setTimeout(connect, d);
 }
 // Owner silent for 25 s: shown offline, then this broker again, then the next one (the owner may be there).
@@ -376,7 +377,7 @@ function quiet() {
   clearTimeout(silenceTimer);
   silenceTimer = setTimeout(() => {
     render();
-    if (!ws) return;
+    if (!ws || BROKERS.length < 2) return; // one broker: stay on it and wait
     silentTries++; retry = 0;
     if (silentTries % 2 === 0) brokerIdx++;
     ws.close();
@@ -823,7 +824,7 @@ function lobby() {
     if (upAt && now() - upAt > 30000) tries = 0;
     upAt = 0;
     const d = Math.min(30000, 1000 * 2 ** Math.min(5, tries++));
-    $("lstatus").textContent = t("retry", new URL(servers[(idx - 1) % servers.length]).hostname, Math.round(d / 1000));
+    $("lstatus").textContent = t("retry", hostOf(servers[(idx - 1) % servers.length]), Math.round(d / 1000));
     setTimeout(go, d);
   };
   const go = () => {
@@ -831,7 +832,7 @@ function lobby() {
     let s;
     try {
       const url = servers[idx % servers.length];
-      $("lstatus").textContent = t("connecting_to", new URL(url).hostname);
+      $("lstatus").textContent = t("connecting_to", hostOf(url));
       s = sock = new WebSocket(url, "mqtt");
     } catch { sock = null; return again(); }
     s.binaryType = "arraybuffer";

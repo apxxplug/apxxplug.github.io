@@ -236,13 +236,13 @@ export class Runs {
     this.leave(); this.run = run;
     return "switch";
   }
-  /** close of `run`: true when it was ours (it goes to `left`). */
+  /** close of `run`: true when it is the shown run (ours, or the newest before any confirmed us). Ours goes to `left`. */
   close(run) {
+    const shown = run === (this.run || this.newest);
     this.all.delete(run);
     if (this.newest === run) this.newest = "";
-    if (run !== this.run) return false;
-    this.leave(); this.run = "";
-    return true;
+    if (run === this.run) { this.leave(); this.run = ""; }
+    return shown;
   }
   leave() {
     if (!this.run) return;
