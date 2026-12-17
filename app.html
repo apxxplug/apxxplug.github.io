@@ -901,7 +901,7 @@ const colorOf = id => { // Kotlin's String.hashCode, floorMod
 };
 const chat = []; let chatOpen = false, chatTotal = 0, chatSeen = 0;
 function chatAdd(line) {
-  chat.push(line); chatTotal++;
+  chat.push(line); chatTotal++; lastEvent = "";
   if (chat.length > 200) chat.shift();
   const box = $("chatlines"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
   box.querySelector(".help")?.remove();
@@ -913,7 +913,7 @@ function chatAdd(line) {
   if (atEnd || line.mine) box.scrollTop = box.scrollHeight;
   renderChat();
 }
-// Join/leave: a muted line in the list; not unread, and in the bar only while there is no message yet.
+// Join/leave: a muted line in the list; not unread. The bar shows whichever came last, message or event.
 let lastEvent = "";
 function chatEvent(text) {
   const box = $("chatlines"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
@@ -927,7 +927,7 @@ function renderChat() {
   if (chatOpen) chatSeen = chatTotal;
   const unread = chatTotal - chatSeen, last = chat[chat.length - 1];
   $("chatbadge").textContent = unread; $("chatbadge").classList.toggle("hidden", !unread);
-  $("chatlast").textContent = last ? `${last.mine ? t("you") : last.name}: ${last.text}` : lastEvent || t("chat_empty_short");
+  $("chatlast").textContent = lastEvent || (last ? `${last.mine ? t("you") : last.name}: ${last.text}` : t("chat_empty_short"));
   $("chatbody").classList.toggle("hidden", !chatOpen); $("chat").classList.toggle("open", chatOpen);
   $("chathead").setAttribute("aria-expanded", chatOpen);
   const can = !!(ws && ws.readyState === 1 && info && state && state.online && !isFull());
