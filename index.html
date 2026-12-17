@@ -4,16 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-qOhFsq0QMV2REqNwk5hGH5bZE9SkX6gt6yeyKdYPv+U='; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#fbf7fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141216" media="(prefers-color-scheme: dark)">
 <title>APxxPlug · open-source app and remote control for XMoment AP81</title>
 <meta name="description" content="APxxPlug: free, open-source Android app for the XMoment AP81 Bluetooth plug. No account, works offline, Intiface / buttplug.io support and end-to-end encrypted remote control from any browser.">
+<meta property="og:type" content="website">
 <meta property="og:title" content="APxxPlug">
 <meta property="og:description" content="Open-source app and long-distance remote control for the XMoment AP81. No account, Intiface / buttplug.io, end-to-end encrypted.">
 <meta property="og:url" content="https://apxxplug.github.io/">
 <meta property="og:image" content="https://apxxplug.github.io/social.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="APxxPlug: open-source app and remote control for the XMoment AP81">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://apxxplug.github.io/">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23241019'/%3E%3Cpath fill='%23ec407a' transform='translate(12 12) scale(.76)' d='M70.8 10.0 L88.4 10.0 L56.5 53.8 L73.6 75.6 L64.0 75.6 Q59.8 75.6 57.2 72.3 L49.8 62.9 L30.0 90.0 L12.4 90.0 L40.7 51.3 L22.7 28.2 L32.3 28.2 Q36.4 28.2 39.0 31.5 L47.4 42.2 Z'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="assets/site.css">
 <script>document.documentElement.classList.add("js")</script>
 <style>
@@ -34,6 +42,7 @@
   .btn:hover .arrow { transform: translateX(3px); }
   .note { margin-top: 14px; font-size: .88rem; color: var(--mute); }
 
+  main { overflow-x: clip; } /* the glow behind the phones reaches past the screen edge on narrow screens */
   .stage { position: relative; display: flex; justify-content: center; }
   .stage::before { content: ""; position: absolute; inset: 8% -6%; background: radial-gradient(closest-side, var(--acc-soft), transparent); filter: blur(8px); }
   .phone { position: relative; width: min(280px, 72vw); aspect-ratio: 9 / 19.5; border-radius: 42px; padding: 9px; background: #0c0a0e;
@@ -85,7 +94,7 @@
 <header class="top">
   <a class="home" href="./"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ec407a" d="M70.8 10.0 L88.4 10.0 L56.5 53.8 L73.6 75.6 L64.0 75.6 Q59.8 75.6 57.2 72.3 L49.8 62.9 L30.0 90.0 L12.4 90.0 L40.7 51.3 L22.7 28.2 L32.3 28.2 Q36.4 28.2 39.0 31.5 L47.4 42.2 Z"/></svg>APxxPlug</a>
   <nav>
-    <a href="app.html" data-t="control"></a>
+    <a href="app" data-t="control">Control</a>
     <a class="gh" href="https://github.com/apxxplug/apxxplug">GitHub</a>
     <a id="lang-en" href="#" lang="en">EN</a><a id="lang-pl" href="#" lang="pl">PL</a>
   </nav>
@@ -95,137 +104,95 @@
   <section class="hero">
     <div class="reveal">
       <span class="badge"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ec407a" d="M70.8 10.0 L88.4 10.0 L56.5 53.8 L73.6 75.6 L64.0 75.6 Q59.8 75.6 57.2 72.3 L49.8 62.9 L30.0 90.0 L12.4 90.0 L40.7 51.3 L22.7 28.2 L32.3 28.2 Q36.4 28.2 39.0 31.5 L47.4 42.2 Z"/></svg></span>
-      <h1><span data-t="h1a"></span> <em data-t="h1b"></em></h1>
-      <p class="pitch" data-t="pitch"></p>
+      <h1><span data-t="h1a">Your toy, your rules.</span> <em data-t="h1b">Near or far.</em></h1>
+      <p class="pitch" data-t="pitch">A free, open-source Android app for the XMoment AP81. Smooth patterns, remote control by link and Intiface support. No account, no cloud.</p>
       <div class="ctas">
-        <a class="btn primary" href="https://github.com/apxxplug/apxxplug/releases/latest/download/APxxPlug.apk" data-t="download"></a>
-        <a class="btn outline" href="app.html"><span data-t="control_toy"></span><span class="arrow" aria-hidden="true">→</span></a>
+        <a class="btn primary" href="https://github.com/apxxplug/apxxplug/releases/latest/download/APxxPlug.apk" data-t="download">Download APK</a>
+        <a class="btn outline" href="app"><span data-t="control_toy">Control a toy</span><span class="arrow" aria-hidden="true">→</span></a>
       </div>
-      <p class="note" data-t="note"></p>
+      <p class="note" data-t="note">Android 10 or newer · free · open source</p>
+      <p class="note"><span data-t="version">Version</span> 1.4.0 · <a href="https://github.com/apxxplug/apxxplug/releases/latest" data-t="notes">Release notes</a><br>
+        <span data-t="install_hint">Android asks whether your browser may install apps: allow it once.</span></p>
     </div>
     <div class="stage reveal"><div class="phone"><picture>
-      <source srcset="assets/screens/toys-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="assets/screens/toys-light.png" alt="" data-alt="alt_toys" width="540" height="1170">
+      <source type="image/webp" srcset="assets/screens/toys-pl-dark.webp" media="(prefers-color-scheme: dark)">
+      <source srcset="assets/screens/toys-pl-dark.png" media="(prefers-color-scheme: dark)">
+      <source type="image/webp" srcset="assets/screens/toys-pl-light.webp">
+      <img src="assets/screens/toys-pl-light.png" alt="The app's toy list" data-alt="alt_toys" width="540" height="1170" fetchpriority="high">
     </picture></div></div>
   </section>
 
   <section class="feature">
-    <div class="reveal"><span class="kicker" data-t="k_share"></span><h2 data-t="h_share"></h2><p data-t="p_share"></p></div>
+    <div class="reveal"><span class="kicker" data-t="k_share">Remote control</span><h2 data-t="h_share">Share with a link or QR code</h2><p data-t="p_share">Send a link or show a QR code. Whoever opens it controls your toys from the app or any browser. End-to-end encrypted, and one tap stops it all.</p></div>
     <div class="stage reveal"><div class="phone"><picture>
-      <source srcset="assets/screens/share-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="assets/screens/share-light.png" alt="" data-alt="alt_share" width="540" height="1170" loading="lazy">
+      <source type="image/webp" srcset="assets/screens/share-pl-dark.webp" media="(prefers-color-scheme: dark)">
+      <source srcset="assets/screens/share-pl-dark.png" media="(prefers-color-scheme: dark)">
+      <source type="image/webp" srcset="assets/screens/share-pl-light.webp">
+      <img src="assets/screens/share-pl-light.png" alt="Sharing toys with a link and QR code" data-alt="alt_share" width="540" height="1170" loading="lazy">
     </picture></div></div>
   </section>
 
   <section class="feature">
-    <div class="reveal"><span class="kicker" data-t="k_control"></span><h2 data-t="h_control"></h2><p data-t="p_control"></p></div>
+    <div class="reveal"><span class="kicker" data-t="k_control">Control</span><h2 data-t="h_control">Many ways to play</h2><p data-t="p_control">Horizontal, vertical or mixed sliders, or a 2D pad. Steady or falling power, a pattern library with tempo, and your own patterns made live.</p></div>
     <div class="stage reveal"><div class="phone"><picture>
-      <source srcset="assets/screens/control-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="assets/screens/control-light.png" alt="" data-alt="alt_control" width="540" height="1170" loading="lazy">
+      <source type="image/webp" srcset="assets/screens/control-pl-dark.webp" media="(prefers-color-scheme: dark)">
+      <source srcset="assets/screens/control-pl-dark.png" media="(prefers-color-scheme: dark)">
+      <source type="image/webp" srcset="assets/screens/control-pl-light.webp">
+      <img src="assets/screens/control-pl-light.png" alt="Toy controls with sliders and patterns" data-alt="alt_control" width="540" height="1170" loading="lazy">
     </picture></div></div>
   </section>
 
   <section class="feature">
-    <div class="reveal"><span class="kicker" data-t="k_chat"></span><h2 data-t="h_chat"></h2><p data-t="p_chat"></p></div>
+    <div class="reveal"><span class="kicker" data-t="k_chat">Chat</span><h2 data-t="h_chat">Talk while you play</h2><p data-t="p_chat">Every room has a chat. Messages are encrypted and signed, and never stored: they are gone when you leave.</p></div>
     <div class="stage reveal"><div class="phone"><picture>
-      <source srcset="assets/screens/chat-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="assets/screens/chat-light.png" alt="" data-alt="alt_chat" width="540" height="1170" loading="lazy">
+      <source type="image/webp" srcset="assets/screens/chat-pl-dark.webp" media="(prefers-color-scheme: dark)">
+      <source srcset="assets/screens/chat-pl-dark.png" media="(prefers-color-scheme: dark)">
+      <source type="image/webp" srcset="assets/screens/chat-pl-light.webp">
+      <img src="assets/screens/chat-pl-light.png" alt="Chat in a room" data-alt="alt_chat" width="540" height="1170" loading="lazy">
     </picture></div></div>
   </section>
 
   <section class="feature">
-    <div class="reveal"><span class="kicker" data-t="k_theme"></span><h2 data-t="h_theme"></h2><p data-t="p_theme"></p></div>
+    <div class="reveal"><span class="kicker" data-t="k_theme">Appearance</span><h2 data-t="h_theme">Light, dark, your colors</h2><p data-t="p_theme">Follows your system theme and Material You colors, or pick an accent you like.</p></div>
     <div class="stage reveal"><div class="phone"><picture>
-      <source srcset="assets/screens/theme-dark.png" media="(prefers-color-scheme: dark)">
-      <img src="assets/screens/theme-light.png" alt="" data-alt="alt_theme" width="540" height="1170" loading="lazy">
+      <source type="image/webp" srcset="assets/screens/theme-pl-dark.webp" media="(prefers-color-scheme: dark)">
+      <source srcset="assets/screens/theme-pl-dark.png" media="(prefers-color-scheme: dark)">
+      <source type="image/webp" srcset="assets/screens/theme-pl-light.webp">
+      <img src="assets/screens/theme-pl-light.png" alt="Appearance options with theme and accent color" data-alt="alt_theme" width="540" height="1170" loading="lazy">
     </picture></div></div>
   </section>
 
   <section class="tiles">
-    <h2 class="reveal" data-t="h_private"></h2>
+    <h2 class="reveal" data-t="h_private">Private by design</h2>
     <div class="grid">
-      <div class="tile reveal"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/><path d="M3 3l18 18"/></svg>
-        <h3 data-t="t_account"></h3><p data-t="d_account"></p></div>
-      <div class="tile reveal"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-        <h3 data-t="t_cloud"></h3><p data-t="d_cloud"></p></div>
-      <div class="tile reveal"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>
-        <h3 data-t="t_open"></h3><p data-t="d_open"></p></div>
-      <div class="tile reveal"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>
-        <h3 data-t="t_intiface"></h3><p data-t="d_intiface"></p></div>
+      <div class="tile reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/><path d="M3 3l18 18"/></svg>
+        <h3 data-t="t_account">No account</h3><p data-t="d_account">Nothing to sign up for. Your name is random unless you change it.</p></div>
+      <div class="tile reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        <h3 data-t="t_cloud">No cloud</h3><p data-t="d_cloud">Rooms exist only while you share. Servers in between see encrypted noise.</p></div>
+      <div class="tile reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/></svg>
+        <h3 data-t="t_open">Open source</h3><p data-t="d_open">Every line is on GitHub, including the protocol, so anyone can check it.</p></div>
+      <div class="tile reveal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></svg>
+        <h3 data-t="t_intiface">Intiface ready</h3><p data-t="d_intiface">Works with Intiface Central and anything made for buttplug.io: games, videos, scripts.</p></div>
     </div>
   </section>
 
   <section class="band reveal"><div>
-    <h2 data-t="h_band"></h2>
-    <p data-t="p_band"></p>
+    <h2 data-t="h_band">Got a link?</h2>
+    <p data-t="p_band">Open it on your phone or here in the browser. Toys shared with everyone are on the public list.</p>
     <div class="ctas">
-      <a class="btn primary" href="app.html"><span data-t="control_toy"></span><span class="arrow" aria-hidden="true">→</span></a>
-      <a class="btn outline" href="https://github.com/apxxplug/apxxplug/releases/latest/download/APxxPlug.apk" data-t="download"></a>
+      <a class="btn primary" href="app"><span data-t="control_toy">Control a toy</span><span class="arrow" aria-hidden="true">→</span></a>
+      <a class="btn outline" href="https://github.com/apxxplug/apxxplug/releases/latest/download/APxxPlug.apk" data-t="download">Download APK</a>
     </div>
   </div></section>
 </main>
 
 <footer class="foot">
-  <a href="https://github.com/apxxplug/apxxplug" data-t="source"></a> ·
-  <a href="https://github.com/apxxplug/apxxplug/blob/main/docs/PROTOCOL.md" data-t="protocol"></a> ·
-  <span data-t="unofficial"></span>
+  <a href="https://github.com/apxxplug/apxxplug" data-t="source">Source code</a> ·
+  <a href="https://github.com/apxxplug/apxxplug/blob/main/docs/PROTOCOL.md" data-t="protocol">Protocol</a> ·
+  <span data-t="unofficial">Unofficial, not affiliated with XMoment.</span>
 </footer>
 
 <script src="assets/site.js"></script>
-<script>
-"use strict";
-const { t } = setupLang({
-  en: {
-    control: "Control", control_toy: "Control a toy", download: "Download APK",
-    h1a: "Your toy, your rules.", h1b: "Near or far.",
-    pitch: "A free, open-source Android app for the XMoment AP81. Smooth patterns, remote control by link and Intiface support. No account, no cloud.",
-    note: "Android 10 or newer · free · open source",
-    k_share: "Remote control", h_share: "Share with a link or QR code",
-    p_share: "Send a link or show a QR code. Whoever opens it controls your toys from the app or any browser. End-to-end encrypted, and one tap stops it all.",
-    k_control: "Control", h_control: "Many ways to play",
-    p_control: "Horizontal, vertical or mixed sliders, or a 2D pad. Steady or falling power, a pattern library with tempo, and your own patterns made live.",
-    k_chat: "Chat", h_chat: "Talk while you play",
-    p_chat: "Every room has a chat. Messages are encrypted and signed, and never stored: they are gone when you leave.",
-    k_theme: "Appearance", h_theme: "Light, dark, your colors",
-    p_theme: "Follows your system theme and Material You colors, or pick an accent you like.",
-    h_private: "Private by design",
-    t_account: "No account", d_account: "Nothing to sign up for. Your name is random unless you change it.",
-    t_cloud: "No cloud", d_cloud: "Rooms exist only while you share. Servers in between see encrypted noise.",
-    t_open: "Open source", d_open: "Every line is on GitHub, including the protocol, so anyone can check it.",
-    t_intiface: "Intiface ready", d_intiface: "Works with Intiface Central and anything made for buttplug.io: games, videos, scripts.",
-    h_band: "Got a link?", p_band: "Open it on your phone or here in the browser. Toys shared with everyone are on the public list.",
-    source: "Source code", protocol: "Protocol", unofficial: "Unofficial, not affiliated with XMoment.",
-    alt_toys: "The app's toy list", alt_share: "Sharing toys with a link and QR code", alt_control: "Toy controls with sliders and patterns",
-    alt_chat: "Chat in a room", alt_theme: "Appearance options with theme and accent color",
-  },
-  pl: {
-    control: "Steruj", control_toy: "Steruj zabawką", download: "Pobierz APK",
-    h1a: "Twoja zabawka, twoje zasady.", h1b: "Blisko i z daleka.",
-    pitch: "Darmowa aplikacja open source na Androida do XMoment AP81. Płynne wzorce, sterowanie przez link i obsługa Intiface. Bez konta, bez chmury.",
-    note: "Android 10 lub nowszy · za darmo · open source",
-    k_share: "Sterowanie zdalne", h_share: "Udostępnij linkiem lub kodem QR",
-    p_share: "Wyślij link albo pokaż kod QR. Kto go otworzy, steruje twoimi zabawkami z apki lub dowolnej przeglądarki. Szyfrowanie end-to-end, a jedno dotknięcie wszystko zatrzymuje.",
-    k_control: "Sterowanie", h_control: "Wiele sposobów zabawy",
-    p_control: "Suwaki poziome, pionowe lub mieszane albo pad 2D. Moc stała lub opadająca, biblioteka wzorców z tempem i własne wzorce tworzone na żywo.",
-    k_chat: "Czat", h_chat: "Rozmawiajcie w trakcie",
-    p_chat: "Każdy pokój ma czat. Wiadomości są szyfrowane i podpisane, i nigdzie nie są zapisywane: znikają, gdy wyjdziesz.",
-    k_theme: "Wygląd", h_theme: "Jasny, ciemny, twoje kolory",
-    p_theme: "Dopasowuje się do motywu systemu i kolorów Material You albo wybierz własny akcent.",
-    h_private: "Prywatność od podstaw",
-    t_account: "Bez konta", d_account: "Nie trzeba się rejestrować. Twoja nazwa jest losowa, chyba że ją zmienisz.",
-    t_cloud: "Bez chmury", d_cloud: "Pokój istnieje tylko, gdy udostępniasz. Serwery po drodze widzą zaszyfrowany szum.",
-    t_open: "Open source", d_open: "Cały kod jest na GitHubie, łącznie z protokołem, więc każdy może go sprawdzić.",
-    t_intiface: "Gotowa na Intiface", d_intiface: "Działa z Intiface Central i wszystkim, co powstało dla buttplug.io: grami, filmami, skryptami.",
-    h_band: "Masz link?", p_band: "Otwórz go w telefonie albo tutaj w przeglądarce. Zabawki udostępnione wszystkim są na liście publicznej.",
-    source: "Kod źródłowy", protocol: "Protokół", unofficial: "Nieoficjalna, niezwiązana z XMoment.",
-    alt_toys: "Lista zabawek w apce", alt_share: "Udostępnianie zabawek linkiem i kodem QR", alt_control: "Sterowanie zabawką suwakami i wzorcami",
-    alt_chat: "Czat w pokoju", alt_theme: "Opcje wyglądu z motywem i kolorem akcentu",
-  },
-});
-document.querySelectorAll("img[data-alt]").forEach(i => i.alt = t(i.dataset.alt));
-const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }),
-  { rootMargin: "0px 0px -8% 0px" });
-document.querySelectorAll(".reveal").forEach(e => seen.observe(e));
-</script>
+<script src="assets/index.js"></script>
 </body>
 </html>

@@ -24,7 +24,7 @@ a { color: var(--acc-text); }
 .top .home { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 750; letter-spacing: .02em; margin-right: auto; }
 .top .home svg { width: 30px; height: 30px; }
 .top nav { display: flex; align-items: center; gap: 4px; font-size: .92rem; }
-.top nav a { color: var(--mute); text-decoration: none; padding: 6px 8px; border-radius: 8px; }
+.top nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--mute); text-decoration: none; padding: 6px 10px; border-radius: 10px; }
 .top nav a:hover, .top nav a.on { color: var(--ink); }
 .top nav a.on { background: var(--field); }
 
