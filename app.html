@@ -253,7 +253,7 @@ const L = {
     login_title: "This toy has a password", login_text: "Enter the password from the owner.", wrong_pw: "Wrong password, try again.",
     enter: "Enter", back: "Back",
     open_app: "Open in app", leave: "Leave", e2e: "End-to-end encrypted",
-    online: "Online", offline_chip: "Offline", by: "Controlled by {0}", cap: "Power limit {0}%",
+    online: "Online", offline_chip: "Offline", by: "Controlled by {0}", you_control: "You control it", intiface_controls: "Intiface controls it", owner_controls: "The owner controls it", cap: "Power limit {0}%",
     you: "You", owner: "Owner", someone: "Someone else", off: "Off",
     people: { one: "1 person controlling", other: "{0} people controlling" },
     pattern: "Pattern", customize: "Customize pattern",
@@ -285,7 +285,7 @@ const L = {
     login_title: "Ta zabawka ma hasło", login_text: "Wpisz hasło od właściciela.", wrong_pw: "Złe hasło, spróbuj ponownie.",
     enter: "Wejdź", back: "Wróć",
     open_app: "Otwórz w apce", leave: "Wyjdź", e2e: "Szyfrowanie end-to-end",
-    online: "Online", offline_chip: "Offline", by: "Steruje: {0}", cap: "Limit mocy {0}%",
+    online: "Online", offline_chip: "Offline", by: "Steruje: {0}", you_control: "Sterujesz Ty", intiface_controls: "Steruje Intiface", owner_controls: "Steruje właściciel", cap: "Limit mocy {0}%",
     you: "Ty", owner: "Właściciel", someone: "Ktoś inny", off: "Wyłączona",
     people: { one: "Steruje 1 osoba", few: "Steruje {0} osoby", many: "Steruje {0} osób", other: "Steruje {0} osoby" },
     pattern: "Wzorzec", customize: "Dostosuj wzorzec",
@@ -570,12 +570,9 @@ const toyState = id => state?.toys.find(x => x.id === id);
 const isFull = () => !!state && state.slots > 0 && !state.in.includes(me) && state.in.length >= state.slots;
 const outPct = s => s && s.out.length ? Math.round(Math.max(...s.out) * 100) + "%" : "–";
 const names = new Map(); // controller id -> name from their chat lines, to say who controls
-function whoOf(s) {
-  if (s.source === "local") return t("owner");
-  if (s.source === "intiface") return "Intiface";
-  if (s.source === "remote") return s.by === me ? t("you") : names.get(s.by) || t("someone");
-  return "";
-}
+// Fixed phrases for you, Intiface and the owner; "Controlled by: name" only for people, so a nick like "You" never looks like you.
+const whoLine = s => s.source === "local" ? t("owner_controls") : s.source === "intiface" ? t("intiface_controls")
+  : s.source === "remote" ? (s.by === me ? t("you_control") : t("by", names.get(s.by) || t("someone"))) : "";
 
 // ---------------------------------------------------------------- session
 let ws = null, brokerIdx = 0, seq = 0, clockOffset = 0, retry = 0;
@@ -836,15 +833,15 @@ function render() {
   for (const [id, card] of cards) {
     const s = toyState(id), on = !!s && s.on;
     card.classList.toggle("off", !!s && !s.on);
-    card.children[1].lastChild.textContent = !s ? "" : !on ? t("off") : [whoOf(s), outPct(s)].filter(Boolean).join(" · ");
+    card.children[1].lastChild.textContent = !s ? "" : !on ? t("off") : [whoLine(s), outPct(s)].filter(Boolean).join(" · ");
   }
   if (!ti) return;
   const s = toyState(cur);
   $("back").classList.toggle("hidden", info.toys.length < 2);
   $("toyname").textContent = ti.name;
-  const who = s && s.on && online ? whoOf(s) : "";
+  const who = s && s.on && online ? whoLine(s) : "";
   $("toychips").replaceChildren(...[
-    ...(who ? [chip(t("by", who), s.source === "remote" && s.by === me ? "acc" : "")] : []),
+    ...(who ? [chip(who, s.source === "remote" && s.by === me ? "acc" : "")] : []),
     ...(ti.cap < 100 ? [chip(t("cap", ti.cap))] : []),
   ]);
   const off = !!s && !s.on;
