@@ -192,7 +192,7 @@ export function readState(d) {
   if (!Array.isArray(d.ctl) || !Array.isArray(d.toys)) return null;
   return {
     ctl: list(d.ctl, 32).filter(c => isObj(c) && typeof c.id === "string" && ROOM_RE.test(c.id))
-      .map(c => ({ id: c.id, name: line(c.name, 32), ack: int(c.ack, 0, Number.MAX_SAFE_INTEGER, 0) })),
+      .map(c => ({ id: c.id, name: line(c.name, 32), ack: int(c.ack, -1, Number.MAX_SAFE_INTEGER, -1) })), // -1: nothing acked yet
     toys: toyList(d.toys, 16).map(x => ({
       id: x.id, on: x.on !== false, src: ["local", "intiface", "remote"].includes(x.src) ? x.src : "",
       by: typeof x.by === "string" ? cut(x.by, 16) : "", level: num(x.level, 0, 1, 0), speed: num(x.speed, 0.1, 10, 1),
@@ -207,6 +207,52 @@ export function readChat(d) {
   return typeof d.from === "string" && text ? { from: cut(d.from, 16), name: line(d.name, 32), text } : null;
 }
 export const readEvent = d => (d.e === "join" || d.e === "leave") && typeof d.id === "string" ? { e: d.e, id: cut(d.id, 16), name: line(d.name, 32) } : null;
+
+// ---------------------------------------------------------------- runs (spec: Freshness)
+/**
+ * A controller's runs. `run`: the one a state confirmed it is in ("" before). Every run heard keeps its own last n,
+ * info and pairwise key; `newest` is the run of the newest info. Only a state of another run listing our id moves us,
+ * so replays (which cannot list a fresh id) never do. Confirmed runs that end go to `left` and stay dropped.
+ */
+export class Runs {
+  run = ""; newest = ""; all = new Map(); left = new Set();
+  /** The record {raw, n, info, pk} of a fresh message, with gap = n skipped in our run; null to drop (left run, replay). */
+  take(d) {
+    if (this.left.has(d.run)) return null;
+    let r = this.all.get(d.run);
+    if (!r) {
+      this.all.set(d.run, r = { raw: unb64u(d.run), n: 0, info: null, pk: null });
+      for (const k of this.all.keys()) if (this.all.size > 8 && k !== this.run && k !== this.newest && k !== d.run) this.all.delete(k);
+    }
+    if (d.n <= r.n) return null;
+    r.gap = d.run === this.run && d.n > r.n + 1;
+    r.n = d.n;
+    return r;
+  }
+  /** A state of `run` that lists us or not: "show" (our run, or none confirmed yet), "switch" (now in it), "ignore". */
+  state(run, listed) {
+    if (run === this.run) return "show";
+    if (!listed) return this.run ? "ignore" : "show";
+    this.leave(); this.run = run;
+    return "switch";
+  }
+  /** close of `run`: true when it was ours (it goes to `left`). */
+  close(run) {
+    this.all.delete(run);
+    if (this.newest === run) this.newest = "";
+    if (run !== this.run) return false;
+    this.leave(); this.run = "";
+    return true;
+  }
+  leave() {
+    if (!this.run) return;
+    this.left.add(this.run); this.all.delete(this.run);
+    if (this.left.size > 256) this.left.delete(this.left.values().next().value);
+  }
+  /** Runs to send hello to: ours and the newest info's, those whose PK we have; [""] when none. */
+  hellos() { const to = [...new Set([this.run, this.newest])].filter(r => this.all.get(r)?.pk); return to.length ? to : [""]; }
+  get pk() { return this.all.get(this.run)?.pk ?? null; }
+}
 
 // ---------------------------------------------------------------- public list (spec: Public list)
 export const LIST = "pl/1/", ASK = "pl/1/ask", LIST_MAX = 300, LIST_TTL = 300000;

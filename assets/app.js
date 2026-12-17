@@ -207,8 +207,8 @@ class Pad {
 // ---------------------------------------------------------------- room session
 // link: {r, k, pw, b}; K: the room key (from k, or from the password). Only in this tab's sessionStorage, never in the URL.
 let link = null, roomRaw = null, keys = null, me = null, BROKERS = [];
-let run = "", runRaw = null, lastN = 0, pk = null; // current owner run, its last n, our pairwise key for it
-const left = new Set(); // runs we left during this join: never go back to them (replays)
+const R = new P.Runs(); // runs heard, ours and the left ones (spec: Freshness)
+let pk = null; // our pairwise key in R.run
 let info = null, state = null, joined = false, ownerGone = false, tooNew = false, stopped = false, wantGap = false;
 let seq = 0, heardAt = 0, cur = null; // cur: id of the toy on screen
 const SESSION = "apxxplug.room";
@@ -232,10 +232,11 @@ const online = () => !!state && !ownerGone && now() - heardAt < SILENCE_MS;
 // ---------------------------------------------------------------- sending (spec: Controller messages)
 // Sends go one after another: sealing is async, and the owner drops a seq lower than one it has seen.
 let ws = null, sendChain = Promise.resolve(), byeFrame = null, byeSeq = 0;
-function send(type, fields) {
+function send(type, fields, onSeq) {
   return sendChain = sendChain.then(async () => {
     if (!ws || ws.readyState !== 1 || (type !== "hello" && !pk)) return false;
     const data = { t: type, seq: ++seq, ...fields }, sock = ws;
+    onSeq?.(data.seq);
     const body = type === "hello" ? await P.signBody(me, keys.C, data) : P.utf8(JSON.stringify(data));
     const frame = P.mqttPublish(keys.C, await P.seal(type === "hello" ? keys.ek : pk.key, keys.C, body));
     if (sock.readyState !== 1) return false;
@@ -247,9 +248,11 @@ function send(type, fields) {
     return data.seq;
   }).catch(() => false);
 }
-let lastHello = 0;
-const wantNow = () => wantGap || !info || info.run !== run || !state || state.run !== run;
-function hello() { lastHello = now(); send("hello", { run, want: wantNow(), name: myName(), caps: [] }); }
+// Hello to our run and to the run of the newest info (a restart we have not joined yet); with no info yet run "".
+// want: send info and state, until we have both for that run, or after a gap in n.
+function hello() {
+  for (const r of R.hellos()) send("hello", { run: r, want: r !== R.run || wantGap || state?.run !== R.run, name: myName(), caps: [] });
+}
 
 // Pending sets, one per toy: the fields the user wants, merged, re-sent every 1 s with a new seq until a state acks it.
 // A set older than 15 s is dropped (spec: Re-sending). dirty: changed since it was last sent.
@@ -270,10 +273,11 @@ function flush(all = false) {
     if (now() - p.born > 15000) { pending.delete(toy); continue; }
     if (!p.dirty && !all && now() - p.sentAt < 1000) continue;
     p.dirty = false; p.sentAt = now();
-    send("set", { toy, ...p.fields }).then(s => { if (s && !p.dirty) p.seq = s; });
+    send("set", { toy, ...p.fields }, s => { if (!p.dirty) p.seq = s; });
   }
 }
-function acked(ack) { for (const [toy, p] of pending) if (p.seq && !p.dirty && p.seq <= ack) pending.delete(toy); }
+// Delivered only when ack is the seq of the latest send; a larger ack proves nothing about this set (it is re-sent).
+function acked(ack) { for (const [toy, p] of pending) if (p.seq && !p.dirty && p.seq === ack) pending.delete(toy); }
 
 // ---------------------------------------------------------------- owner messages (spec: Owner messages, Freshness)
 async function onOwner(payload) {
@@ -281,48 +285,48 @@ async function onOwner(payload) {
   const v = body && await P.verifyBody(keys.O, P.parseJson(body));
   if (!v || v.id !== link.r) return; // junk, or not the owner's
   const d = v.data;
-  if (!P.readHead(d) || left.has(d.run)) return;
-  if (d.run === run) {
-    if (d.n <= lastN) return; // replay
-    if (d.n > lastN + 1) wantGap = true; // missed something: ask for info and state again
-    lastN = d.n;
-  } else newRun(d.run, d.n);
-  heardAt = now(); silentTries = 0; ownerGone = false; quiet();
+  const r = P.readHead(d) && R.take(d);
+  if (!r) return; // left run, or replay
+  if (r.gap) wantGap = true; // missed something: ask for info and state again
+  heardAt = now(); silentTries = 0; quiet();
+  const ours = d.run === R.run || (!R.run && (d.run === R.newest || !R.newest)); // shown before any run confirmed us
   if (d.t === "info") {
     const i = P.readInfo(d);
     if (!i) return;
     if (i.v !== 1) { tooNew = stopped = true; ws?.close(); return render(); }
-    const fresh = !pk || info?.run !== run || info.ek !== i.ek;
-    info = { ...i, run };
-    if (fresh) { pk = await P.pairKey(me.ecdh, i.ekRaw, roomRaw, runRaw); hello(); }
-    renderInfo();
+    const fresh = !r.pk || r.info?.ek !== i.ek;
+    r.info = { ...i, run: d.run };
+    if (fresh) r.pk = await P.pairKey(me.ecdh, i.ekRaw, roomRaw, r.raw);
+    R.newest = d.run; pk = R.pk;
+    if (d.run === R.run || !R.run) { info = r.info; ownerGone = false; renderInfo(); }
+    if (fresh) hello();
   } else if (d.t === "state") {
     const s = P.readState(d);
     if (!s) return;
     const t0 = now();
     s.toys.forEach(x => x.at = t0); // phase anchor on our clock
-    state = { ...s, run }; wantGap = false;
-    const mine = s.ctl.find(c => c.id === me.id);
+    const mine = s.ctl.find(c => c.id === me.id), step = R.state(d.run, !!mine);
+    if (step === "ignore") return; // another run that has not admitted us
+    if (step === "switch") { // the owner restarted and stopped everything
+      pk = R.pk; byeFrame = null; joined = false; pending.clear();
+      if (r.info) { info = r.info; renderInfo(); }
+    }
+    state = { ...s, run: d.run }; ownerGone = false;
+    if (d.run === R.run) wantGap = false;
     if (joined && !mine) pending.clear(); // dropped (timeout): hello re-admits us under the same id
-    joined = !!mine;
-    if (mine) acked(mine.ack);
+    joined = !!mine && d.run === R.run;
+    if (joined) acked(mine.ack);
     render();
   } else if (d.t === "chat") {
-    const c = P.readChat(d);
+    const c = ours && P.readChat(d);
     if (c) chatAdd({ ...c, mine: c.from === me.id });
   } else if (d.t === "event") {
-    const e = P.readEvent(d);
+    const e = ours && P.readEvent(d);
     if (e) chatEvent(t("ev_" + e.e, e.name));
-  } else if (d.t === "close") {
-    left.add(run); run = ""; runRaw = null; lastN = 0; pk = byeFrame = null; joined = false; ownerGone = true; pending.clear();
+  } else if (d.t === "close" && R.close(d.run)) {
+    pk = byeFrame = null; joined = false; ownerGone = true; pending.clear();
     render();
   }
-}
-// Another run: the owner restarted and stopped everything. Shown, but joined only through hello and a state listing us.
-function newRun(r, n) {
-  if (run) left.add(run);
-  if (left.size > 256) left.delete(left.values().next().value);
-  run = r; runRaw = P.unb64u(r); lastN = n; pk = null; byeFrame = null; joined = false; pending.clear();
 }
 
 // ---------------------------------------------------------------- connection: one broker at a time (spec: Controller state machine)

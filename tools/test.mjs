@@ -61,6 +61,30 @@ assert.equal(P.parseJson('{"a":' + "[".repeat(8) + "]".repeat(8) + "}"), null, "
 assert.ok(P.parseJson('{"a":' + "[".repeat(7) + "]".repeat(7) + "}"));
 assert.equal(P.readHead({ t: "x", run: runText, n: 0 }), false);
 
+assert.equal(P.readState({ ctl: [{ id: me.id }], toys: [] }).ctl[0].ack, -1, "no ack yet");
+
+// Runs: only a state of another run that lists us moves the controller; replays and left runs are dropped.
+{
+  const R = new P.Runs(), A = P.b64u(P.random(12)), B = P.b64u(P.random(12)), Old = P.b64u(P.random(12));
+  const rA = R.take({ run: A, n: 1 }); rA.pk = {}; R.newest = A;
+  assert.deepEqual(R.hellos(), [A], "hello to the newest info before any run");
+  assert.equal(R.state(A, false), "show"); assert.equal(R.run, "");
+  assert.equal(R.state(A, true), "switch"); assert.equal(R.run, A);
+  assert.equal(R.take({ run: A, n: 1 }), null, "replay of n");
+  assert.equal(R.take({ run: A, n: 3 }).gap, true, "gap in our run");
+  const rOld = R.take({ run: Old, n: 50 }); rOld.pk = {}; R.newest = Old; // a replayed info of an earlier run
+  assert.equal(R.state(Old, false), "ignore", "a replayed state cannot list a fresh id");
+  assert.equal(R.run, A); assert.deepEqual(R.hellos(), [A, Old], "hello to ours and to the newest info");
+  const rB = R.take({ run: B, n: 1 }); rB.pk = {}; R.newest = B;
+  assert.equal(R.take({ run: B, n: 2 }).gap, false, "gaps count only in our run");
+  assert.equal(R.state(B, true), "switch"); assert.equal(R.run, B); assert.ok(R.left.has(A));
+  assert.equal(R.take({ run: A, n: 99 }), null, "a left run stays dropped");
+  assert.equal(R.close(Old), false, "close of another run does not move us");
+  assert.equal(R.close(B), true); assert.equal(R.run, ""); assert.ok(R.left.has(B)); assert.equal(R.pk, null);
+  for (let i = 0; i < 20; i++) R.take({ run: P.b64u(P.random(12)), n: 1 });
+  assert.ok(R.all.size <= 8, "bounded");
+}
+
 // Links.
 const k43 = P.b64u(K);
 assert.deepEqual(P.readLink(`https://apxxplug.github.io/app#r=${r}&k=${k43}`), { r, k: k43, pw: false, b: [] });
