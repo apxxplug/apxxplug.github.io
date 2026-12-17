@@ -254,7 +254,7 @@ const L = {
     enter: "Enter", back: "Back",
     open_app: "Open in app", leave: "Leave", e2e: "End-to-end encrypted",
     online: "Online", offline_chip: "Offline", by: "Controlled by: {0}", you_control: "You control it", intiface_controls: "Intiface controls it", owner_controls: "The owner controls it", cap: "Power limit {0}%",
-    you: "You", owner: "Owner", someone: "Someone else", off: "Off",
+    someone: "Someone else", off: "Off",
     people: { one: "1 person controlling", other: "{0} people controlling" },
     pattern: "Pattern", customize: "Customize pattern",
     connecting: "Connecting…", connecting_to: "Connecting to {0}…", retry: "No connection, retrying in {0} s",
@@ -286,7 +286,7 @@ const L = {
     enter: "Wejdź", back: "Wróć",
     open_app: "Otwórz w apce", leave: "Wyjdź", e2e: "Szyfrowanie end-to-end",
     online: "Online", offline_chip: "Offline", by: "Steruje: {0}", you_control: "Sterujesz Ty", intiface_controls: "Steruje Intiface", owner_controls: "Steruje właściciel", cap: "Limit mocy {0}%",
-    you: "Ty", owner: "Właściciel", someone: "Ktoś inny", off: "Wyłączona",
+    someone: "Ktoś inny", off: "Wyłączona",
     people: { one: "Steruje 1 osoba", few: "Steruje {0} osoby", many: "Steruje {0} osób", other: "Steruje {0} osoby" },
     pattern: "Wzorzec", customize: "Dostosuj wzorzec",
     connecting: "Łączenie…", connecting_to: "Łączenie z {0}…", retry: "Brak połączenia, ponawiam za {0} s",
@@ -924,7 +924,7 @@ function renderChat() {
   if (chatOpen) chatSeen = chatTotal;
   const unread = chatTotal - chatSeen, last = chat[chat.length - 1];
   $("chatbadge").textContent = unread; $("chatbadge").classList.toggle("hidden", !unread);
-  $("chatlast").textContent = lastEvent || (last ? `${last.mine ? t("you") : last.name}: ${last.text}` : t("chat_empty_short"));
+  $("chatlast").textContent = lastEvent || (last ? (last.mine ? last.text : `${last.name}: ${last.text}`) : t("chat_empty_short"));
   $("chatbody").classList.toggle("hidden", !chatOpen); $("chat").classList.toggle("open", chatOpen);
   $("chathead").setAttribute("aria-expanded", chatOpen);
   const can = !!(ws && ws.readyState === 1 && info && state && state.online && !isFull());
