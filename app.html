@@ -270,7 +270,7 @@ const L = {
     envs: ["None", "Wave", "Build-up", "Random"],
     https: "This page needs HTTPS.", clock: "Check your device clock: it is more than 10 minutes off.", send: "Send",
     chat: "Chat", chat_hint: "Write a message",
-    chat_empty: "No messages yet. Messages are not saved anywhere: they are gone when you close the page.", chat_empty_short: "no messages yet", join: "{0} joined", leave: "{0} left",
+    chat_empty: "No messages yet. Messages are not saved anywhere: they are gone when you close the page.", chat_empty_short: "no messages yet", ev_join: "{0} joined", ev_leave: "{0} left",
   },
   pl: {
     lobby_title: "Steruj zabawką", lobby_text: "Otwórz link od właściciela, zeskanuj jego kod QR albo wybierz publiczną zabawkę.",
@@ -302,7 +302,7 @@ const L = {
     envs: ["Brak", "Fala", "Narastanie", "Losowa"],
     https: "Ta strona wymaga HTTPS.", clock: "Sprawdź zegar w urządzeniu: różni się o ponad 10 minut.", send: "Wyślij",
     chat: "Czat", chat_hint: "Napisz wiadomość",
-    chat_empty: "Na razie cisza. Wiadomości nie są nigdzie zapisywane: znikają po zamknięciu strony.", chat_empty_short: "na razie cisza", join: "{0} dołącza", leave: "{0} wychodzi",
+    chat_empty: "Na razie cisza. Wiadomości nie są nigdzie zapisywane: znikają po zamknięciu strony.", chat_empty_short: "na razie cisza", ev_join: "{0} dołącza", ev_leave: "{0} wychodzi",
   },
 };
 const { lang: LANG, t } = setupLang(L);
@@ -654,7 +654,7 @@ function connect() {
         lastChatNow = data.now;
         const from = String(data.from ?? ""), name = chatName(data.name);
         if (from) names.set(from, name);
-        if (data.event === "join" || data.event === "leave") chatEvent(t(data.event, name));
+        if (data.event === "join" || data.event === "leave") chatEvent(t("ev_" + data.event, name));
         else if (data.event == null) chatAdd({ from, name, text: chatText(data.text), mine: from === me }); // unknown events: ignored
       }
       heard = true;
